@@ -1,8 +1,18 @@
 const INVENTORY_SHEET_NAME = 'Room Inventory';
 const PHOTO_FOLDER_NAME = 'Hotel Room Asset Photos';
 const MAX_ASSETS = 40;
-const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
-const MAX_TOTAL_IMAGE_BYTES = 10 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+const MAX_TOTAL_IMAGE_BYTES = 120 * 1024 * 1024;
+const INVENTORY_HEADERS = [
+  'Submitted at', 'Room number', 'Room type', 'Asset name', 'Description',
+  'Picture URL', 'QR Code ID', 'QR Code URL'
+];
+const QR_VERSION = 6;
+const QR_SIZE = QR_VERSION * 4 + 17;
+const QR_DATA_CODEWORDS = 108;
+const QR_BLOCK_COUNT = 4;
+const QR_BLOCK_DATA_CODEWORDS = 27;
+const QR_EC_CODEWORDS_PER_BLOCK = 16;
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
@@ -17,9 +27,8 @@ function setup() {
   PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', spreadsheet.getId());
   const sheet = spreadsheet.getSheetByName(INVENTORY_SHEET_NAME)
     || spreadsheet.insertSheet(INVENTORY_SHEET_NAME);
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(['Submitted at', 'Room number', 'Room type', 'Asset name', 'Picture URL']);
-  }
+  ensureInventoryHeaders(sheet);
+  formatSubmissionTimestamps(sheet);
   getPhotoFolder();
 }
 
@@ -47,42 +56,105 @@ function submitInventory(payload) {
   let totalImageBytes = 0;
   const decodedAssets = completedAssets.map(function(asset) {
     const name = cleanText(asset.name, 120, 'Asset name');
+    const description = cleanOptionalText(asset.description, 500, 'Description');
     const image = decodeImage(asset.dataUrl);
     totalImageBytes += image.bytes.length;
 
     if (image.bytes.length > MAX_IMAGE_BYTES) {
-      throw new Error('Each picture must be 2 MB or smaller.');
+      throw new Error('Each picture must be 3 MB or smaller.');
     }
     if (totalImageBytes > MAX_TOTAL_IMAGE_BYTES) {
-      throw new Error('The pictures in one submission must total 10 MB or less.');
+      throw new Error('The pictures in one submission must total 120 MB or less.');
     }
 
-    return { name: name, image: image };
+    return { name: name, description: description, image: image };
   });
 
   const spreadsheet = getInventorySpreadsheet();
-  const folder = getPhotoFolder();
-  const rows = decodedAssets.map(function(asset) {
+  const folder = getRoomPhotoFolder(roomNumber);
+  const barcodeSequences = reserveBarcodeSequences(decodedAssets.length);
+  const rows = decodedAssets.map(function(asset, index) {
     const safeRoom = roomNumber.replace(/[^\w-]/g, '_');
     const safeName = asset.name.replace(/[^\w-]/g, '_').substring(0, 60);
+    const barcodeId = createBarcodeId(roomNumber, asset.name, barcodeSequences[index]);
     const blob = Utilities.newBlob(
       asset.image.bytes,
       asset.image.mimeType,
       safeRoom + '-' + safeName + '-' + new Date().getTime() + '.' + asset.image.extension
     );
-    const file = folder.createFile(blob);
+    const photoFile = folder.createFile(blob);
+    const qrCodeFile = folder.createFile(Utilities.newBlob(
+      createQrCodeSvg(barcodeId),
+      'image/svg+xml',
+      barcodeId + '-qr.svg'
+    ));
 
-    return [new Date(), roomNumber, roomType, asset.name, file.getUrl()];
+    return [
+      new Date(), roomNumber, roomType, asset.name, asset.description,
+      photoFile.getUrl(), barcodeId, qrCodeFile.getUrl()
+    ];
   });
 
   const sheet = spreadsheet.getSheetByName(INVENTORY_SHEET_NAME)
     || spreadsheet.insertSheet(INVENTORY_SHEET_NAME);
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(['Submitted at', 'Room number', 'Room type', 'Asset name', 'Picture URL']);
-  }
+  ensureInventoryHeaders(sheet);
   sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+  formatSubmissionTimestamps(sheet);
 
   return { saved: rows.length };
+}
+
+function getRoomQrCodes(roomNumberValue) {
+  const roomNumber = cleanText(roomNumberValue, 40, 'Room number');
+  const spreadsheet = getInventorySpreadsheet();
+  const sheet = spreadsheet.getSheetByName(INVENTORY_SHEET_NAME)
+    || spreadsheet.insertSheet(INVENTORY_SHEET_NAME);
+  ensureInventoryHeaders(sheet);
+
+  const rows = sheet.getDataRange().getValues();
+  const headers = rows[0].map(String);
+  const roomColumn = headers.indexOf('Room number');
+  const nameColumn = headers.indexOf('Asset name');
+  const qrIdColumn = headers.indexOf('QR Code ID');
+  if ([roomColumn, nameColumn, qrIdColumn].some(function(column) {
+    return column < 0;
+  })) {
+    throw new Error('The inventory sheet is missing a required QR code column.');
+  }
+
+  const items = [];
+  for (let i = 1; i < rows.length; i += 1) {
+    const row = rows[i];
+    if (String(row[roomColumn]).trim() !== roomNumber) continue;
+    const id = String(row[qrIdColumn] || '').trim();
+    if (!id) continue;
+    items.push({
+      name: String(row[nameColumn] || ''),
+      id: id,
+      svg: createQrCodeSvg(id)
+    });
+  }
+  items.sort(function(a, b) { return a.name.localeCompare(b.name); });
+  return items;
+}
+
+function ensureInventoryHeaders(sheet) {
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(INVENTORY_HEADERS);
+    return;
+  }
+  const headers = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), 7)).getValues()[0];
+  if (headers[4] !== 'Description') {
+    sheet.insertColumnAfter(4);
+  }
+  sheet.getRange(1, 1, 1, INVENTORY_HEADERS.length).setValues([INVENTORY_HEADERS]);
+}
+
+function formatSubmissionTimestamps(sheet) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow > 1) {
+    sheet.getRange(2, 1, lastRow - 1, 1).setNumberFormat('yyyy-mm-dd hh:mm:ss');
+  }
 }
 
 function getInventorySpreadsheet() {
@@ -98,6 +170,14 @@ function cleanText(value, maxLength, label) {
   if (!text) {
     throw new Error(label + ' is required.');
   }
+  if (text.length > maxLength) {
+    throw new Error(label + ' must be ' + maxLength + ' characters or fewer.');
+  }
+  return text;
+}
+
+function cleanOptionalText(value, maxLength, label) {
+  const text = String(value || '').trim();
   if (text.length > maxLength) {
     throw new Error(label + ' must be ' + maxLength + ' characters or fewer.');
   }
@@ -134,4 +214,325 @@ function getPhotoFolder() {
   const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(PHOTO_FOLDER_NAME);
   properties.setProperty('PHOTO_FOLDER_ID', folder.getId());
   return folder;
+}
+
+function getRoomPhotoFolder(roomNumber) {
+  const parentFolder = getPhotoFolder();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const folders = parentFolder.getFoldersByName(roomNumber);
+    return folders.hasNext() ? folders.next() : parentFolder.createFolder(roomNumber);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function reserveBarcodeSequences(count) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const properties = PropertiesService.getScriptProperties();
+    const first = Number(properties.getProperty('NEXT_BARCODE_SEQUENCE') || 1);
+    if (!Number.isSafeInteger(first) || first < 1) {
+      throw new Error('The barcode sequence is invalid. Check the script properties.');
+    }
+
+    const sequences = [];
+    for (let i = 0; i < count; i += 1) {
+      sequences.push(first + i);
+    }
+    properties.setProperty('NEXT_BARCODE_SEQUENCE', String(first + count));
+    return sequences;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function createBarcodeId(roomNumber, assetName, sequence) {
+  function normalizePart(value) {
+    return String(value).toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'ITEM';
+  }
+
+  return normalizePart(roomNumber) + '-'
+    + normalizePart(assetName).substring(0, 32) + '-'
+    + String(sequence).padStart(6, '0');
+}
+
+function createQrCodeSvg(value) {
+  const matrix = createQrMatrix(value);
+  const quietZone = 4;
+  const svgSize = QR_SIZE + quietZone * 2;
+  const path = [];
+  for (let y = 0; y < QR_SIZE; y += 1) {
+    for (let x = 0; x < QR_SIZE; x += 1) {
+      if (matrix[y][x]) {
+        path.push('M' + (x + quietZone) + ' ' + (y + quietZone) + 'h1v1h-1z');
+      }
+    }
+  }
+
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '
+    + svgSize + ' ' + svgSize + '" width="490" height="490" shape-rendering="crispEdges">'
+    + '<path fill="#fff" d="M0 0h' + svgSize + 'v' + svgSize + 'H0z"/>'
+    + '<path fill="#000" d="' + path.join('') + '"/></svg>';
+}
+
+function createQrMatrix(value) {
+  const bytes = [];
+  for (let i = 0; i < value.length; i += 1) {
+    const byte = value.charCodeAt(i);
+    if (byte > 127) throw new Error('QR code text must contain ASCII characters only.');
+    bytes.push(byte);
+  }
+  if (bytes.length > 106) throw new Error('The asset ID is too long to encode as a QR code.');
+
+  const data = [];
+  appendQrBits(data, 4, 4);
+  appendQrBits(data, bytes.length, 8);
+  bytes.forEach(function(byte) { appendQrBits(data, byte, 8); });
+  const capacity = QR_DATA_CODEWORDS * 8;
+  appendQrBits(data, 0, Math.min(4, capacity - data.length));
+  while (data.length % 8 !== 0) data.push(0);
+
+  const dataCodewords = [];
+  for (let i = 0; i < data.length; i += 8) {
+    let byte = 0;
+    for (let j = 0; j < 8; j += 1) byte = (byte << 1) | data[i + j];
+    dataCodewords.push(byte);
+  }
+  for (let pad = 0; dataCodewords.length < QR_DATA_CODEWORDS; pad += 1) {
+    dataCodewords.push(pad % 2 === 0 ? 0xEC : 0x11);
+  }
+
+  const blocks = [];
+  for (let block = 0; block < QR_BLOCK_COUNT; block += 1) {
+    const blockData = dataCodewords.slice(
+      block * QR_BLOCK_DATA_CODEWORDS,
+      (block + 1) * QR_BLOCK_DATA_CODEWORDS
+    );
+    blocks.push({
+      data: blockData,
+      error: qrReedSolomonRemainder(blockData, QR_EC_CODEWORDS_PER_BLOCK)
+    });
+  }
+
+  const codewords = [];
+  for (let i = 0; i < QR_BLOCK_DATA_CODEWORDS; i += 1) {
+    blocks.forEach(function(block) { codewords.push(block.data[i]); });
+  }
+  for (let i = 0; i < QR_EC_CODEWORDS_PER_BLOCK; i += 1) {
+    blocks.forEach(function(block) { codewords.push(block.error[i]); });
+  }
+
+  let bestMatrix = null;
+  let bestPenalty = Infinity;
+  for (let mask = 0; mask < 8; mask += 1) {
+    const qr = createQrFunctionMatrix(mask);
+    mapQrData(qr.matrix, qr.functions, codewords, mask);
+    const penalty = getQrPenalty(qr.matrix);
+    if (penalty < bestPenalty) {
+      bestPenalty = penalty;
+      bestMatrix = qr.matrix;
+    }
+  }
+  return bestMatrix;
+}
+
+function appendQrBits(target, value, count) {
+  for (let bit = count - 1; bit >= 0; bit -= 1) {
+    target.push((value >>> bit) & 1);
+  }
+}
+
+function qrMultiply(x, y) {
+  let result = 0;
+  for (let i = 7; i >= 0; i -= 1) {
+    result = (result << 1) ^ ((result >>> 7) * 0x11D);
+    result ^= ((y >>> i) & 1) * x;
+  }
+  return result;
+}
+
+function qrReedSolomonRemainder(data, degree) {
+  const divisor = new Array(degree).fill(0);
+  divisor[degree - 1] = 1;
+  let root = 1;
+  for (let i = 0; i < degree; i += 1) {
+    for (let j = 0; j < degree; j += 1) {
+      divisor[j] = qrMultiply(divisor[j], root);
+      if (j + 1 < degree) divisor[j] ^= divisor[j + 1];
+    }
+    root = qrMultiply(root, 2);
+  }
+
+  const remainder = new Array(degree).fill(0);
+  data.forEach(function(byte) {
+    const factor = byte ^ remainder.shift();
+    remainder.push(0);
+    for (let i = 0; i < degree; i += 1) {
+      remainder[i] ^= qrMultiply(divisor[i], factor);
+    }
+  });
+  return remainder;
+}
+
+function createQrFunctionMatrix(mask) {
+  const matrix = new Array(QR_SIZE);
+  const functions = new Array(QR_SIZE);
+  for (let y = 0; y < QR_SIZE; y += 1) {
+    matrix[y] = new Array(QR_SIZE).fill(false);
+    functions[y] = new Array(QR_SIZE).fill(false);
+  }
+
+  function setFunction(x, y, dark) {
+    matrix[y][x] = dark;
+    functions[y][x] = true;
+  }
+
+  function drawFinder(cx, cy) {
+    for (let dy = -4; dy <= 4; dy += 1) {
+      for (let dx = -4; dx <= 4; dx += 1) {
+        const x = cx + dx;
+        const y = cy + dy;
+        if (x >= 0 && x < QR_SIZE && y >= 0 && y < QR_SIZE) {
+          const distance = Math.max(Math.abs(dx), Math.abs(dy));
+          setFunction(x, y, distance !== 2 && distance !== 4);
+        }
+      }
+    }
+  }
+
+  drawFinder(3, 3);
+  drawFinder(QR_SIZE - 4, 3);
+  drawFinder(3, QR_SIZE - 4);
+  [6, 34].forEach(function(y) {
+    [6, 34].forEach(function(x) {
+      if (!functions[y][x]) {
+        for (let dy = -2; dy <= 2; dy += 1) {
+          for (let dx = -2; dx <= 2; dx += 1) {
+            setFunction(x + dx, y + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+          }
+        }
+      }
+    });
+  });
+
+  for (let i = 0; i < QR_SIZE; i += 1) {
+    if (!functions[6][i]) setFunction(i, 6, i % 2 === 0);
+    if (!functions[i][6]) setFunction(6, i, i % 2 === 0);
+  }
+  drawQrFormatBits(matrix, functions, mask);
+  return { matrix: matrix, functions: functions };
+}
+
+function drawQrFormatBits(matrix, functions, mask) {
+  const data = mask;
+  let remainder = data;
+  for (let i = 0; i < 10; i += 1) {
+    remainder = (remainder << 1) ^ (((remainder >>> 9) & 1) * 0x537);
+  }
+  const bits = ((data << 10) | remainder) ^ 0x5412;
+  function set(x, y, index) {
+    matrix[y][x] = ((bits >>> index) & 1) !== 0;
+    functions[y][x] = true;
+  }
+
+  for (let i = 0; i <= 5; i += 1) set(8, i, i);
+  set(8, 7, 6);
+  set(8, 8, 7);
+  set(7, 8, 8);
+  for (let i = 9; i < 15; i += 1) set(14 - i, 8, i);
+  for (let i = 0; i < 8; i += 1) set(QR_SIZE - 1 - i, 8, i);
+  for (let i = 8; i < 15; i += 1) set(8, QR_SIZE - 15 + i, i);
+  matrix[QR_SIZE - 8][8] = true;
+  functions[QR_SIZE - 8][8] = true;
+}
+
+function mapQrData(matrix, functionModules, codewords, mask) {
+  let bitIndex = 0;
+  for (let right = QR_SIZE - 1; right >= 1; right -= 2) {
+    if (right === 6) right -= 1;
+    for (let vertical = 0; vertical < QR_SIZE; vertical += 1) {
+      const y = ((right + 1) & 2) === 0 ? QR_SIZE - 1 - vertical : vertical;
+      for (let offset = 0; offset < 2; offset += 1) {
+        const x = right - offset;
+        if (functionModules[y][x]) continue;
+        const bit = bitIndex < codewords.length * 8
+          ? ((codewords[bitIndex >>> 3] >>> (7 - (bitIndex & 7))) & 1) !== 0
+          : false;
+        matrix[y][x] = bit !== qrMaskBit(mask, x, y);
+        bitIndex += 1;
+      }
+    }
+  }
+  drawQrFormatBits(matrix, functionModules, mask);
+}
+
+function qrMaskBit(mask, x, y) {
+  switch (mask) {
+    case 0: return (x + y) % 2 === 0;
+    case 1: return y % 2 === 0;
+    case 2: return x % 3 === 0;
+    case 3: return (x + y) % 3 === 0;
+    case 4: return (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0;
+    case 5: return (x * y) % 2 + (x * y) % 3 === 0;
+    case 6: return ((x * y) % 2 + (x * y) % 3) % 2 === 0;
+    case 7: return ((x + y) % 2 + (x * y) % 3) % 2 === 0;
+    default: throw new Error('Invalid QR mask.');
+  }
+}
+
+function getQrPenalty(matrix) {
+  let penalty = 0;
+  const size = matrix.length;
+  function scoreLine(getCell) {
+    let score = 0;
+    let runColor = getCell(0);
+    let runLength = 1;
+    let history = [];
+    for (let i = 1; i <= size; i += 1) {
+      const color = i < size ? getCell(i) : !runColor;
+      if (color === runColor) {
+        runLength += 1;
+      } else {
+        if (runLength >= 5) score += 3 + runLength - 5;
+        history.push({ color: runColor, length: runLength });
+        if (history.length > 5) history.shift();
+        if (i < size && history.length >= 5) {
+          const tail = history.slice(-5);
+          if (tail[0].color && !tail[1].color && tail[2].color
+              && tail[3].color && tail[4].color
+              && tail[0].length === 1 && tail[1].length === 1
+              && tail[2].length === 3 && tail[3].length === 1
+              && tail[4].length === 1) {
+            score += 40;
+          }
+        }
+        runColor = color;
+        runLength = 1;
+      }
+    }
+    return score;
+  }
+
+  for (let i = 0; i < size; i += 1) {
+    penalty += scoreLine(function(x) { return matrix[i][x]; });
+    penalty += scoreLine(function(y) { return matrix[y][i]; });
+  }
+  for (let y = 0; y < size - 1; y += 1) {
+    for (let x = 0; x < size - 1; x += 1) {
+      const color = matrix[y][x];
+      if (matrix[y][x + 1] === color && matrix[y + 1][x] === color
+          && matrix[y + 1][x + 1] === color) penalty += 3;
+    }
+  }
+  let dark = 0;
+  matrix.forEach(function(row) {
+    row.forEach(function(module) { if (module) dark += 1; });
+  });
+  penalty += Math.floor(Math.abs(dark * 100 / (size * size) - 50) / 5) * 10;
+  return penalty;
 }

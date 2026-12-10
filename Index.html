@@ -2,13 +2,13 @@
 <html>
   <head>
     <base target="_top">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <style>
       :root {
         color-scheme: light;
         font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         color: #17231f;
-        background: #f3f6f3;
+        background: #f1fff1;
       }
 
       * { box-sizing: border-box; }
@@ -19,7 +19,7 @@
       }
 
       main {
-        width: min(100%, 900px);
+        width: min(100%,1100px);
         margin: 0 auto;
       }
 
@@ -34,7 +34,7 @@
 
       h1 {
         margin: 0;
-        font-size: clamp(29px, 5vw, 42px);
+        font-size: clamp(40px, 5vw, 42px);
         letter-spacing: -.04em;
       }
 
@@ -88,7 +88,7 @@
         font-weight: 650;
       }
 
-      input[type="text"] {
+      input[type="text"], select, textarea {
         width: 100%;
         min-height: 44px;
         padding: 10px 12px;
@@ -100,7 +100,9 @@
         outline: none;
       }
 
-      input[type="text"]:focus, input[type="file"]:focus-visible, button:focus-visible {
+      textarea { resize: vertical; }
+
+      input[type="text"]:focus, select:focus, textarea:focus, input[type="file"]:focus-visible, button:focus-visible {
         border-color: #41855b;
         outline: 3px solid #41855b2a;
       }
@@ -125,6 +127,7 @@
 
       .asset-number {
         display: grid;
+        align-self: start;
         width: 38px;
         height: 38px;
         place-items: center;
@@ -138,22 +141,20 @@
       .asset-card label { margin-bottom: 6px; }
 
       input[type="file"] {
-        display: block;
-        width: 100%;
-        color: #65736d;
-        font-family: inherit;
-        font-size: 12px;
+        display: none;
       }
 
-      input[type="file"]::file-selector-button {
-        margin-right: 9px;
-        padding: 8px 10px;
-        border: 1px solid #dce5de;
-        border-radius: 7px;
-        background: #fff;
-        color: #34483b;
-        font: inherit;
-        cursor: pointer;
+      .photo-actions {
+        display: flex;
+        width: 100%;
+        gap: 8px;
+      }
+
+      .photo-action-button {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 8px 6px;
+        white-space: nowrap;
       }
 
       .asset-photo {
@@ -166,6 +167,45 @@
       }
 
       .asset-photo.visible { display: block; }
+
+      .photo-preview {
+        display: none;
+        position: relative;
+        width: fit-content;
+        max-width: 100%;
+        margin-top: 7px;
+      }
+
+      .photo-preview.visible { display: block; }
+
+      .remove-photo-button {
+        position: absolute;
+        top: -8px;
+        right: -8px;
+        display: grid;
+        width: 36px;
+        min-width: 36px;
+        height: 36px;
+        min-height: 36px;
+        padding: 0;
+        place-items: center;
+        border: 0;
+        border-radius: 50%;
+        background: #34483b;
+        color: #fff;
+        font-size: 24px;
+        line-height: 1;
+      }
+
+      .photo-size {
+        display: none;
+        margin: 6px 0 0;
+        color: #65736d;
+        font-size: 13px;
+        line-height: 1.4;
+      }
+
+      .photo-size.visible { display: block; }
 
       .actions {
         display: flex;
@@ -225,46 +265,46 @@
         line-height: 1.5;
       }
 
-      @media (max-width: 620px) {
-        body { padding: 20px 10px 32px; }
-        .eyebrow { font-size: 13px; }
-        h1 { font-size: clamp(30px, 8vw, 38px); }
-        .intro { margin-bottom: 20px; font-size: 17px; }
-        .panel { padding: 18px 14px; border-radius: 16px; }
-        .room-fields { grid-template-columns: 1fr; gap: 18px; padding-bottom: 22px; }
-        label { margin-bottom: 8px; font-size: 16px; }
-        input[type="text"] {
-          min-height: 54px;
-          padding: 12px 14px;
-          border-radius: 10px;
-          font-size: 16px;
+      @media (max-width: 620px), (pointer: coarse) {
+        body { padding: 24px 12px 40px; font-size: 22px; }
+        .eyebrow { font-size: 17px; }
+        h1 { font-size: clamp(90px, 10vw, 50px); }
+        .intro { margin: 14px 0 28px; font-size: 32px; line-height: 1.55; }
+        .panel { padding: 24px 18px; font-size: 32px; border-radius: 18px; }
+        .room-fields { grid-template-columns: 1fr; gap: 22px; padding-bottom: 28px; }
+        label { margin-bottom: 10px; font-size: 31px; }
+        input[type="text"], select, textarea {
+          min-height: 68px;
+          padding: 16px 18px;
+          border-radius: 11px;
+          font-size: 31px;
         }
-        .asset-header { margin-top: 21px; }
-        .section-heading { align-items: start; flex-direction: column; gap: 4px; }
-        h2 { font-size: 22px; }
-        .section-note, .slot-count { font-size: 15px; line-height: 1.5; }
-        .asset-list { gap: 14px; }
+        .asset-header { margin-top: 28px; }
+        .section-heading { align-items: start; flex-direction: column; gap: 8px; }
+        h2 { font-size: 29px; }
+        .section-note, .slot-count { font-size: 29px; line-height: 1.55; }
+        .asset-list { gap: 18px; }
         .asset-card {
-          grid-template-columns: 44px minmax(0, 1fr);
-          gap: 12px;
-          padding: 14px 12px;
-          border-radius: 13px;
+          grid-template-columns: 52px minmax(0, 1fr);
+          gap: 16px;
+          padding: 20px 16px;
+          border-radius: 14px;
         }
-        .asset-number { width: 40px; height: 40px; font-size: 15px; }
-        .asset-card label { font-size: 15px; }
-        .asset-card .photo-field { grid-column: 2; }
-        input[type="file"] { font-size: 14px; }
-        input[type="file"]::file-selector-button {
-          min-height: 46px;
-          margin: 0 0 8px;
-          padding: 10px 12px;
-          font-size: 14px;
+        .asset-number { width: 48px; height: 48px; font-size: 29px; }
+        .asset-card label { font-size: 30px; }
+        .asset-card input[type="text"] { min-height: 66px; }
+        .asset-card .photo-field { grid-column: 1 / -1; }
+        .photo-action-button {
+          min-height: 60px;
+          padding: 10px 6px;
+          font-size: clamp(14px, 4.5vw, 18px);
         }
-        .asset-photo { width: 64px; height: 64px; }
-        .actions { align-items: stretch; flex-direction: column-reverse; gap: 12px; }
-        .actions button { width: 100%; min-height: 54px; font-size: 16px; }
-        .form-message { font-size: 16px; }
-        .footer-note { font-size: 14px; }
+        .asset-photo { width: 400px; height: 400px; }
+        .photo-size { font-size: 19px; }
+        .actions { align-items: stretch; flex-direction: column-reverse; gap: 16px; }
+        .actions button { width: 100%; min-height: 70px; padding: 16px 18px; font-size: 35px; }
+        .form-message { font-size: 30px; }
+        .footer-note { font-size: 28px; line-height: 1.6; }
       }
     </style>
   </head>
@@ -282,9 +322,18 @@
           </div>
           <div>
             <label for="room-type">Room type</label>
-            <input id="room-type" name="roomType" type="text" maxlength="80" placeholder="e.g. Deluxe King" required>
+            <select id="room-type" name="roomType" required>
+              <option value="" disabled selected>Select room type</option>
+              <option value="Deluxe">Deluxe</option>
+              <option value="Grand Deluxe">Grand Deluxe</option>
+              <option value="Executive">Executive</option>
+              <option value="Modern Suite">Modern Suite</option>
+            </select>
           </div>
         </section>
+        <div class="actions print-actions">
+          <button class="secondary" id="print-room-qrs" type="button">Print saved QR codes for this room</button>
+        </div>
 
         <section class="asset-header" aria-labelledby="assets-title">
           <div class="section-heading">
@@ -296,26 +345,29 @@
           </div>
           <div class="asset-list" id="asset-list"></div>
         </section>
-
         <div class="actions">
           <button class="secondary" id="add-asset" type="button">+ Add another asset</button>
+        </div>
+        <div class="actions">
           <button class="primary" id="submit-button" type="submit">Save inventory</button>
         </div>
         <p class="form-message" id="form-message" role="status" aria-live="polite"></p>
       </form>
 
-      <p class="footer-note">Pictures must be JPG, PNG, GIF, or WEBP, up to 2 MB each and 10 MB total per submission. They are saved in Google Drive; their links are recorded in the sheet.</p>
+      <p class="footer-note">Pictures are uploaded without resizing or recompression. Each picture must be 3 MB or smaller, with a 120 MB total per submission. They are saved in Google Drive; their links are recorded in the sheet.</p>
     </main>
 
     <script>
       const INITIAL_ASSETS = 10;
       const MAX_ASSETS = 40;
-      const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
-      const MAX_TOTAL_IMAGE_BYTES = 10 * 1024 * 1024;
+      const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+      const MAX_TOTAL_IMAGE_BYTES = 120 * 1024 * 1024;
       const assetList = document.getElementById('asset-list');
       const addButton = document.getElementById('add-asset');
       const submitButton = document.getElementById('submit-button');
+      const printQrButton = document.getElementById('print-room-qrs');
       const formMessage = document.getElementById('form-message');
+      const selectedPhotos = new WeakMap();
       let slotCount = 0;
 
       function updateSlotCount() {
@@ -348,6 +400,15 @@
         nameInput.placeholder = 'e.g. Bedside lamp';
         nameInput.autocomplete = 'off';
         nameField.append(nameLabel, nameInput);
+        const descriptionLabel = document.createElement('label');
+        descriptionLabel.htmlFor = 'asset-description-' + slotCount;
+        descriptionLabel.textContent = 'Description';
+        const descriptionInput = document.createElement('textarea');
+        descriptionInput.id = descriptionLabel.htmlFor;
+        descriptionInput.maxLength = 500;
+        descriptionInput.rows = 3;
+        descriptionInput.placeholder = 'Optional details about this asset';
+        nameField.append(descriptionLabel, descriptionInput);
 
         const photoField = document.createElement('div');
         photoField.className = 'photo-field';
@@ -358,19 +419,59 @@
         photoInput.id = photoLabel.htmlFor;
         photoInput.type = 'file';
         photoInput.accept = 'image/jpeg,image/png,image/gif,image/webp';
+        const chooseButton = document.createElement('button');
+        chooseButton.type = 'button';
+        chooseButton.className = 'secondary photo-action-button';
+        chooseButton.textContent = 'Choose file';
+        chooseButton.setAttribute('aria-label', 'Choose an asset picture from files');
+        const photoActions = document.createElement('div');
+        photoActions.className = 'photo-actions';
         const preview = document.createElement('img');
         preview.className = 'asset-photo';
         preview.alt = 'Selected asset picture preview';
-        photoInput.addEventListener('change', function() {
+        const photoPreview = document.createElement('div');
+        photoPreview.className = 'photo-preview';
+        const removePhotoButton = document.createElement('button');
+        removePhotoButton.type = 'button';
+        removePhotoButton.className = 'remove-photo-button';
+        removePhotoButton.textContent = '×';
+        removePhotoButton.setAttribute('aria-label', 'Remove selected picture');
+        removePhotoButton.title = 'Remove picture';
+        const photoSize = document.createElement('p');
+        photoSize.className = 'photo-size';
+        photoSize.setAttribute('aria-live', 'polite');
+        photoPreview.append(preview, removePhotoButton);
+        function setSelectedPhoto(file) {
+          photoInput.value = '';
+          if (preview.src.indexOf('blob:') === 0) URL.revokeObjectURL(preview.src);
           preview.classList.remove('visible');
           preview.removeAttribute('src');
-          const file = photoInput.files[0];
+          photoPreview.classList.remove('visible');
+          selectedPhotos.delete(card);
           if (file) {
+            selectedPhotos.set(card, file);
             preview.src = URL.createObjectURL(file);
             preview.classList.add('visible');
+            photoPreview.classList.add('visible');
+            photoSize.textContent = 'File size: ' + formatFileSize(file.size);
+            photoSize.classList.add('visible');
+          } else {
+            photoSize.classList.remove('visible');
+            photoSize.textContent = '';
           }
+        }
+        photoInput.addEventListener('change', function() {
+          setSelectedPhoto(photoInput.files[0]);
         });
-        photoField.append(photoLabel, photoInput, preview);
+        chooseButton.addEventListener('click', function() {
+          photoInput.click();
+        });
+        removePhotoButton.addEventListener('click', function() {
+          photoInput.value = '';
+          setSelectedPhoto(null);
+        });
+        photoActions.append(chooseButton);
+        photoField.append(photoLabel, photoActions, photoInput, photoPreview, photoSize);
 
         card.append(number, nameField, photoField);
         assetList.appendChild(card);
@@ -381,6 +482,92 @@
         formMessage.textContent = message;
         formMessage.className = 'form-message visible ' + type;
       }
+
+      function formatFileSize(bytes) {
+        if (bytes < 1024) return bytes + ' bytes';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+      }
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, function(character) {
+          return {
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+          }[character];
+        });
+      }
+
+      function buildQrPrintPage(roomNumber, items) {
+        const cards = items.map(function(item) {
+          const qrData = 'data:image/svg+xml;base64,' + btoa(item.svg);
+          return '<article class="label">'
+            + '<img class="qr" src="' + qrData + '" alt="QR code for '
+            + escapeHtml(item.name) + '">'
+            + '<h2>' + escapeHtml(item.name) + '</h2>'
+            + '<p class="asset-id">' + escapeHtml(item.id) + '</p>'
+            + '</article>';
+        }).join('');
+
+        return '<!doctype html><html><head><meta charset="utf-8">'
+          + '<meta name="viewport" content="width=device-width, initial-scale=1">'
+          + '<title>Room ' + escapeHtml(roomNumber) + ' QR codes</title><style>'
+          + '@page{size:A4;margin:5mm}*{box-sizing:border-box}'
+          + 'body{margin:0;color:#17231f;font-family:Arial,sans-serif}'
+          + '.toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 20px}'
+          + '.toolbar h1{margin:0;font-size:22px}'
+          + '.toolbar button{padding:10px 16px;border:0;border-radius:6px;background:#286440;color:#fff;font-size:16px}'
+          + '.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3mm}'
+          + '.label{break-inside:avoid;page-break-inside:avoid;min-width:0;padding:2mm;border:1px dashed #7b8580;text-align:center}'
+          + '.qr{display:block;width:32mm;height:32mm;max-width:100%;margin:0 auto 2mm;object-fit:contain}'
+          + '.label h2{margin:0 0 1mm;font-size:10pt;overflow-wrap:anywhere}'
+          + '.asset-id{margin:0;font-size:8pt;overflow-wrap:anywhere}'
+          + '@media screen{body{padding:24px}.grid{max-width:200mm;margin:auto}}'
+          + '@media print{.toolbar button{display:none}.toolbar{margin-bottom:8mm}}'
+          + '</style></head><body><header class="toolbar"><h1>Room '
+          + escapeHtml(roomNumber) + ' — QR code labels (' + items.length + ')</h1>'
+          + '<button type="button" onclick="window.print()">Print / Save as PDF</button></header>'
+          + '<main class="grid">' + cards + '</main></body></html>';
+      }
+
+      printQrButton.addEventListener('click', function() {
+        const roomNumber = document.getElementById('room-number').value.trim();
+        if (!roomNumber) {
+          showMessage('Enter a room number to print its saved QR codes.', 'error');
+          return;
+        }
+
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) {
+          showMessage('Allow pop-ups for this site to open the QR code print page.', 'error');
+          return;
+        }
+        printWindow.document.write('<!doctype html><title>Loading QR codes</title><p>Loading QR codes…</p>');
+        printQrButton.disabled = true;
+
+        google.script.run
+          .withSuccessHandler(function(items) {
+            printQrButton.disabled = false;
+            if (items.length === 0) {
+              printWindow.close();
+              showMessage('No saved QR codes found for room ' + roomNumber + '.', 'error');
+              return;
+            }
+            printWindow.document.open();
+            printWindow.document.write(buildQrPrintPage(roomNumber, items));
+            printWindow.document.close();
+            showMessage('Opened ' + items.length + ' saved QR code' + (items.length === 1 ? '' : 's') + ' for room ' + roomNumber + '.', 'success');
+          })
+          .withFailureHandler(function(error) {
+            printQrButton.disabled = false;
+            printWindow.close();
+            showMessage(error && error.message ? error.message : 'Could not load QR codes for printing.', 'error');
+          })
+          .getRoomQrCodes(roomNumber);
+      });
 
       function fileToDataUrl(file) {
         return new Promise(function(resolve, reject) {
@@ -407,10 +594,11 @@
         const assetCards = Array.from(assetList.querySelectorAll('.asset-card'));
         const entries = [];
         let totalBytes = 0;
+        showMessage('Preparing pictures for upload…', 'info');
         try {
           for (let i = 0; i < assetCards.length; i += 1) {
             const name = assetCards[i].querySelector('input[type="text"]').value.trim();
-            const file = assetCards[i].querySelector('input[type="file"]').files[0];
+            const file = selectedPhotos.get(assetCards[i]);
             if (!name && !file) continue;
             if (!name || !file) {
               showMessage('For each asset you enter, provide both its name and picture.', 'error');
@@ -421,15 +609,20 @@
               return;
             }
             if (file.size > MAX_IMAGE_BYTES) {
-              showMessage('Each picture must be 2 MB or smaller.', 'error');
+              showMessage('Each picture must be 3 MB or smaller.', 'error');
               return;
             }
             totalBytes += file.size;
             if (totalBytes > MAX_TOTAL_IMAGE_BYTES) {
-              showMessage('The pictures in one submission must total 10 MB or less.', 'error');
+              showMessage('The pictures in one submission must total 120 MB or less.', 'error');
               return;
             }
-            entries.push({ name: name, dataUrl: await fileToDataUrl(file) });
+            const description = assetCards[i].querySelector('textarea').value.trim();
+            entries.push({
+              name: name,
+              description: description,
+              dataUrl: await fileToDataUrl(file)
+            });
           }
         } catch (error) {
           showMessage(error.message || 'Could not read the selected pictures.', 'error');
