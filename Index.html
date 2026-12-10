@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #17231f;
+        background: #f3f6f3;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        padding: 40px 18px 64px;
+      }
+
+      main {
+        width: min(100%, 900px);
+        margin: 0 auto;
+      }
+
+      .eyebrow {
+        margin: 0 0 8px;
+        color: #557164;
+        font-size: 12px;
+        font-weight: 750;
+        letter-spacing: .13em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(29px, 5vw, 42px);
+        letter-spacing: -.04em;
+      }
+
+      .intro {
+        margin: 10px 0 26px;
+        color: #65736d;
+        line-height: 1.6;
+      }
+
+      .panel {
+        padding: clamp(20px, 4vw, 32px);
+        border: 1px solid #e1e9e3;
+        border-radius: 20px;
+        background: #fff;
+        box-shadow: 0 18px 50px #193c2510;
+      }
+
+      .section-heading {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 18px;
+      }
+
+      h2 {
+        margin: 0;
+        font-size: 19px;
+        letter-spacing: -.02em;
+      }
+
+      .section-note, .slot-count {
+        margin: 5px 0 0;
+        color: #75817b;
+        font-size: 13px;
+      }
+
+      .room-fields {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        padding-bottom: 27px;
+        border-bottom: 1px solid #e9eeea;
+      }
+
+      label {
+        display: block;
+        margin-bottom: 7px;
+        color: #43544b;
+        font-size: 13px;
+        font-weight: 650;
+      }
+
+      input[type="text"] {
+        width: 100%;
+        min-height: 44px;
+        padding: 10px 12px;
+        border: 1px solid #dce5de;
+        border-radius: 9px;
+        background: #fff;
+        color: #17231f;
+        font: inherit;
+        outline: none;
+      }
+
+      input[type="text"]:focus, input[type="file"]:focus-visible, button:focus-visible {
+        border-color: #41855b;
+        outline: 3px solid #41855b2a;
+      }
+
+      .asset-header { margin-top: 25px; }
+
+      .asset-list {
+        display: grid;
+        gap: 12px;
+      }
+
+      .asset-card {
+        display: grid;
+        grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr);
+        align-items: center;
+        gap: 14px;
+        padding: 14px;
+        border: 1px solid #e6ece7;
+        border-radius: 12px;
+        background: #fcfdfc;
+      }
+
+      .asset-number {
+        display: grid;
+        width: 38px;
+        height: 38px;
+        place-items: center;
+        border-radius: 11px;
+        background: #eaf3ec;
+        color: #36734b;
+        font-size: 13px;
+        font-weight: 750;
+      }
+
+      .asset-card label { margin-bottom: 6px; }
+
+      input[type="file"] {
+        display: block;
+        width: 100%;
+        color: #65736d;
+        font-family: inherit;
+        font-size: 12px;
+      }
+
+      input[type="file"]::file-selector-button {
+        margin-right: 9px;
+        padding: 8px 10px;
+        border: 1px solid #dce5de;
+        border-radius: 7px;
+        background: #fff;
+        color: #34483b;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      .asset-photo {
+        display: none;
+        width: 42px;
+        height: 42px;
+        margin-top: 7px;
+        border-radius: 7px;
+        object-fit: cover;
+      }
+
+      .asset-photo.visible { display: block; }
+
+      .actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        margin-top: 22px;
+      }
+
+      button {
+        min-height: 44px;
+        padding: 10px 15px;
+        border: 1px solid transparent;
+        border-radius: 9px;
+        font: inherit;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background .15s ease, transform .15s ease;
+      }
+
+      button:hover:not(:disabled) { transform: translateY(-1px); }
+      button:disabled { cursor: not-allowed; opacity: .55; }
+
+      .secondary {
+        border-color: #dce5de;
+        background: #fff;
+        color: #315940;
+      }
+
+      .primary {
+        min-width: 154px;
+        background: #286440;
+        color: #fff;
+      }
+
+      .primary:hover:not(:disabled) { background: #1e5234; }
+
+      .form-message {
+        display: none;
+        margin: 18px 0 0;
+        padding: 12px 14px;
+        border-radius: 9px;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+
+      .form-message.visible { display: block; }
+      .form-message.error { background: #fff0ef; color: #9c302a; }
+      .form-message.success { background: #eaf5ed; color: #286440; }
+      .form-message.info { background: #eef4f7; color: #365466; }
+
+      .footer-note {
+        margin: 16px 2px 0;
+        color: #78847e;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+
+      @media (max-width: 620px) {
+        body { padding: 20px 10px 32px; }
+        .eyebrow { font-size: 13px; }
+        h1 { font-size: clamp(30px, 8vw, 38px); }
+        .intro { margin-bottom: 20px; font-size: 17px; }
+        .panel { padding: 18px 14px; border-radius: 16px; }
+        .room-fields { grid-template-columns: 1fr; gap: 18px; padding-bottom: 22px; }
+        label { margin-bottom: 8px; font-size: 16px; }
+        input[type="text"] {
+          min-height: 54px;
+          padding: 12px 14px;
+          border-radius: 10px;
+          font-size: 16px;
+        }
+        .asset-header { margin-top: 21px; }
+        .section-heading { align-items: start; flex-direction: column; gap: 4px; }
+        h2 { font-size: 22px; }
+        .section-note, .slot-count { font-size: 15px; line-height: 1.5; }
+        .asset-list { gap: 14px; }
+        .asset-card {
+          grid-template-columns: 44px minmax(0, 1fr);
+          gap: 12px;
+          padding: 14px 12px;
+          border-radius: 13px;
+        }
+        .asset-number { width: 40px; height: 40px; font-size: 15px; }
+        .asset-card label { font-size: 15px; }
+        .asset-card .photo-field { grid-column: 2; }
+        input[type="file"] { font-size: 14px; }
+        input[type="file"]::file-selector-button {
+          min-height: 46px;
+          margin: 0 0 8px;
+          padding: 10px 12px;
+          font-size: 14px;
+        }
+        .asset-photo { width: 64px; height: 64px; }
+        .actions { align-items: stretch; flex-direction: column-reverse; gap: 12px; }
+        .actions button { width: 100%; min-height: 54px; font-size: 16px; }
+        .form-message { font-size: 16px; }
+        .footer-note { font-size: 14px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="eyebrow">Property operations</p>
+      <h1>Room asset inventory</h1>
+      <p class="intro">Record the assets in a room and attach a picture for each item.</p>
+
+      <form class="panel" id="inventory-form">
+        <section class="room-fields" aria-label="Room details">
+          <div>
+            <label for="room-number">Room number</label>
+            <input id="room-number" name="roomNumber" type="text" maxlength="40" placeholder="e.g. 204" required>
+          </div>
+          <div>
+            <label for="room-type">Room type</label>
+            <input id="room-type" name="roomType" type="text" maxlength="80" placeholder="e.g. Deluxe King" required>
+          </div>
+        </section>
+
+        <section class="asset-header" aria-labelledby="assets-title">
+          <div class="section-heading">
+            <div>
+              <h2 id="assets-title">Room assets</h2>
+              <p class="section-note">Fill in the assets present in this room. Name and picture are required together.</p>
+            </div>
+            <p class="slot-count" id="slot-count" aria-live="polite"></p>
+          </div>
+          <div class="asset-list" id="asset-list"></div>
+        </section>
+
+        <div class="actions">
+          <button class="secondary" id="add-asset" type="button">+ Add another asset</button>
+          <button class="primary" id="submit-button" type="submit">Save inventory</button>
+        </div>
+        <p class="form-message" id="form-message" role="status" aria-live="polite"></p>
+      </form>
+
+      <p class="footer-note">Pictures must be JPG, PNG, GIF, or WEBP, up to 2 MB each and 10 MB total per submission. They are saved in Google Drive; their links are recorded in the sheet.</p>
+    </main>
+
+    <script>
+      const INITIAL_ASSETS = 10;
+      const MAX_ASSETS = 40;
+      const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+      const MAX_TOTAL_IMAGE_BYTES = 10 * 1024 * 1024;
+      const assetList = document.getElementById('asset-list');
+      const addButton = document.getElementById('add-asset');
+      const submitButton = document.getElementById('submit-button');
+      const formMessage = document.getElementById('form-message');
+      let slotCount = 0;
+
+      function updateSlotCount() {
+        document.getElementById('slot-count').textContent =
+          slotCount + ' of ' + MAX_ASSETS + ' slots';
+        addButton.disabled = slotCount >= MAX_ASSETS;
+      }
+
+      function addAssetSlot() {
+        if (slotCount >= MAX_ASSETS) return;
+        slotCount += 1;
+
+        const card = document.createElement('div');
+        card.className = 'asset-card';
+        card.dataset.assetIndex = String(slotCount);
+
+        const number = document.createElement('span');
+        number.className = 'asset-number';
+        number.textContent = String(slotCount).padStart(2, '0');
+        number.setAttribute('aria-hidden', 'true');
+
+        const nameField = document.createElement('div');
+        const nameLabel = document.createElement('label');
+        nameLabel.htmlFor = 'asset-name-' + slotCount;
+        nameLabel.textContent = 'Asset name';
+        const nameInput = document.createElement('input');
+        nameInput.id = nameLabel.htmlFor;
+        nameInput.type = 'text';
+        nameInput.maxLength = 120;
+        nameInput.placeholder = 'e.g. Bedside lamp';
+        nameInput.autocomplete = 'off';
+        nameField.append(nameLabel, nameInput);
+
+        const photoField = document.createElement('div');
+        photoField.className = 'photo-field';
+        const photoLabel = document.createElement('label');
+        photoLabel.htmlFor = 'asset-photo-' + slotCount;
+        photoLabel.textContent = 'Asset picture';
+        const photoInput = document.createElement('input');
+        photoInput.id = photoLabel.htmlFor;
+        photoInput.type = 'file';
+        photoInput.accept = 'image/jpeg,image/png,image/gif,image/webp';
+        const preview = document.createElement('img');
+        preview.className = 'asset-photo';
+        preview.alt = 'Selected asset picture preview';
+        photoInput.addEventListener('change', function() {
+          preview.classList.remove('visible');
+          preview.removeAttribute('src');
+          const file = photoInput.files[0];
+          if (file) {
+            preview.src = URL.createObjectURL(file);
+            preview.classList.add('visible');
+          }
+        });
+        photoField.append(photoLabel, photoInput, preview);
+
+        card.append(number, nameField, photoField);
+        assetList.appendChild(card);
+        updateSlotCount();
+      }
+
+      function showMessage(message, type) {
+        formMessage.textContent = message;
+        formMessage.className = 'form-message visible ' + type;
+      }
+
+      function fileToDataUrl(file) {
+        return new Promise(function(resolve, reject) {
+          const reader = new FileReader();
+          reader.onload = function() { resolve(reader.result); };
+          reader.onerror = function() { reject(new Error('Could not read one of the selected pictures.')); };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      addButton.addEventListener('click', addAssetSlot);
+
+      document.getElementById('inventory-form').addEventListener('submit', async function(event) {
+        event.preventDefault();
+        formMessage.className = 'form-message';
+
+        const roomNumber = document.getElementById('room-number').value.trim();
+        const roomType = document.getElementById('room-type').value.trim();
+        if (!roomNumber || !roomType) {
+          showMessage('Enter both a room number and room type.', 'error');
+          return;
+        }
+
+        const assetCards = Array.from(assetList.querySelectorAll('.asset-card'));
+        const entries = [];
+        let totalBytes = 0;
+        try {
+          for (let i = 0; i < assetCards.length; i += 1) {
+            const name = assetCards[i].querySelector('input[type="text"]').value.trim();
+            const file = assetCards[i].querySelector('input[type="file"]').files[0];
+            if (!name && !file) continue;
+            if (!name || !file) {
+              showMessage('For each asset you enter, provide both its name and picture.', 'error');
+              return;
+            }
+            if (!file.type.match(/^image\/(jpeg|png|gif|webp)$/)) {
+              showMessage('Use a JPG, PNG, GIF, or WEBP picture for each asset.', 'error');
+              return;
+            }
+            if (file.size > MAX_IMAGE_BYTES) {
+              showMessage('Each picture must be 2 MB or smaller.', 'error');
+              return;
+            }
+            totalBytes += file.size;
+            if (totalBytes > MAX_TOTAL_IMAGE_BYTES) {
+              showMessage('The pictures in one submission must total 10 MB or less.', 'error');
+              return;
+            }
+            entries.push({ name: name, dataUrl: await fileToDataUrl(file) });
+          }
+        } catch (error) {
+          showMessage(error.message || 'Could not read the selected pictures.', 'error');
+          return;
+        }
+
+        if (entries.length === 0) {
+          showMessage('Enter at least one asset name and upload its picture.', 'error');
+          return;
+        }
+
+        submitButton.disabled = true;
+        addButton.disabled = true;
+        submitButton.textContent = 'Saving…';
+        showMessage('Saving inventory and pictures…', 'info');
+
+        google.script.run
+          .withSuccessHandler(function(result) {
+            showMessage('Saved ' + result.saved + ' asset' + (result.saved === 1 ? '' : 's') + ' for room ' + roomNumber + '.', 'success');
+            document.getElementById('inventory-form').reset();
+            assetList.querySelectorAll('.asset-photo').forEach(function(preview) {
+              if (preview.src.indexOf('blob:') === 0) URL.revokeObjectURL(preview.src);
+            });
+            assetList.replaceChildren();
+            slotCount = 0;
+            for (let i = 0; i < INITIAL_ASSETS; i += 1) addAssetSlot();
+            submitButton.disabled = false;
+            submitButton.textContent = 'Save inventory';
+          })
+          .withFailureHandler(function(error) {
+            showMessage(error && error.message ? error.message : 'Could not save the inventory. Please try again.', 'error');
+            submitButton.disabled = false;
+            submitButton.textContent = 'Save inventory';
+            updateSlotCount();
+          })
+          .submitInventory({
+            roomNumber: roomNumber,
+            roomType: roomType,
+            assets: entries
+          });
+      });
+
+      for (let i = 0; i < INITIAL_ASSETS; i += 1) addAssetSlot();
+    </script>
+  </body>
+</html>
