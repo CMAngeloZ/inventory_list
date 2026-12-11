@@ -88,7 +88,7 @@
         font-weight: 650;
       }
 
-      input[type="text"], select, textarea {
+      input[type="text"], input[type="number"], select, textarea {
         width: 100%;
         min-height: 44px;
         padding: 10px 12px;
@@ -102,7 +102,7 @@
 
       textarea { resize: vertical; }
 
-      input[type="text"]:focus, select:focus, textarea:focus, input[type="file"]:focus-visible, button:focus-visible {
+      input[type="text"]:focus, input[type="number"]:focus, select:focus, textarea:focus, input[type="file"]:focus-visible, button:focus-visible {
         border-color: #41855b;
         outline: 3px solid #41855b2a;
       }
@@ -116,8 +116,8 @@
 
       .asset-card {
         display: grid;
-        grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr);
-        align-items: center;
+        grid-template-columns: 48px minmax(0, 1fr);
+        align-items: start;
         gap: 14px;
         padding: 14px;
         border: 1px solid #e6ece7;
@@ -139,6 +139,45 @@
       }
 
       .asset-card label { margin-bottom: 6px; }
+
+      .asset-section-title {
+        margin: 18px 0 0;
+        color: #315940;
+        font-size: 16px;
+        letter-spacing: .04em;
+      }
+
+      .expected-quantity {
+        margin: 0 0 10px;
+        color: #65736d;
+        font-size: 13px;
+      }
+
+      .unit-list {
+        display: grid;
+        grid-column: 2 / -1;
+        gap: 10px;
+      }
+
+      .unit-card {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: start;
+        gap: 10px 14px;
+        padding: 12px;
+        border: 1px solid #e6ece7;
+        border-radius: 10px;
+        background: #fff;
+      }
+
+      .unit-title {
+        grid-column: 1 / -1;
+        margin: 0;
+        color: #315940;
+        font-size: 15px;
+      }
+
+      .unit-description { margin: 0; }
 
       input[type="file"] {
         display: none;
@@ -258,6 +297,14 @@
       .form-message.success { background: #eaf5ed; color: #286440; }
       .form-message.info { background: #eef4f7; color: #365466; }
 
+      .draft-status {
+        min-height: 18px;
+        margin: 10px 0 0;
+        color: #65736d;
+        font-size: 13px;
+        line-height: 1.5;
+      }
+
       .footer-note {
         margin: 16px 2px 0;
         color: #78847e;
@@ -273,7 +320,7 @@
         .panel { padding: 24px 18px; font-size: 32px; border-radius: 18px; }
         .room-fields { grid-template-columns: 1fr; gap: 22px; padding-bottom: 28px; }
         label { margin-bottom: 10px; font-size: 31px; }
-        input[type="text"], select, textarea {
+        input[type="text"], input[type="number"], select, textarea {
           min-height: 68px;
           padding: 16px 18px;
           border-radius: 11px;
@@ -290,8 +337,13 @@
           padding: 20px 16px;
           border-radius: 14px;
         }
+        .unit-list { grid-column: 2 / -1; }
+        .unit-card { grid-template-columns: 1fr; gap: 12px; padding: 16px; }
+        .unit-title { font-size: 28px; }
         .asset-number { width: 48px; height: 48px; font-size: 29px; }
         .asset-card label { font-size: 30px; }
+        .asset-section-title { font-size: 28px; }
+        .expected-quantity { font-size: 25px; }
         .asset-card input[type="text"] { min-height: 66px; }
         .asset-card .photo-field { grid-column: 1 / -1; }
         .photo-action-button {
@@ -304,6 +356,7 @@
         .actions { align-items: stretch; flex-direction: column-reverse; gap: 16px; }
         .actions button { width: 100%; min-height: 70px; padding: 16px 18px; font-size: 35px; }
         .form-message { font-size: 30px; }
+        .draft-status { font-size: 26px; }
         .footer-note { font-size: 28px; line-height: 1.6; }
       }
     </style>
@@ -312,7 +365,7 @@
     <main>
       <p class="eyebrow">Property operations</p>
       <h1>Room asset inventory</h1>
-      <p class="intro">Record the assets in a room and attach a picture for each item.</p>
+      <p class="intro">Use the room checklist to enter actual quantities and record each physical item separately.</p>
 
       <form class="panel" id="inventory-form">
         <section class="room-fields" aria-label="Room details">
@@ -324,10 +377,6 @@
             <label for="room-type">Room type</label>
             <select id="room-type" name="roomType" required>
               <option value="" disabled selected>Select room type</option>
-              <option value="Deluxe">Deluxe</option>
-              <option value="Grand Deluxe">Grand Deluxe</option>
-              <option value="Executive">Executive</option>
-              <option value="Modern Suite">Modern Suite</option>
             </select>
           </div>
         </section>
@@ -339,142 +388,339 @@
           <div class="section-heading">
             <div>
               <h2 id="assets-title">Room assets</h2>
-              <p class="section-note">Fill in the assets present in this room. Name and picture are required together.</p>
+              <p class="section-note">Only items with a positive expected quantity for this room type are shown. Adjust actual quantity; each unit gets its own entry and picture.</p>
             </div>
             <p class="slot-count" id="slot-count" aria-live="polite"></p>
           </div>
           <div class="asset-list" id="asset-list"></div>
         </section>
         <div class="actions">
-          <button class="secondary" id="add-asset" type="button">+ Add another asset</button>
-        </div>
-        <div class="actions">
           <button class="primary" id="submit-button" type="submit">Save inventory</button>
         </div>
         <p class="form-message" id="form-message" role="status" aria-live="polite"></p>
+        <p class="draft-status" id="draft-status" role="status" aria-live="polite"></p>
       </form>
 
-      <p class="footer-note">Pictures are uploaded without resizing or recompression. Each picture must be 3 MB or smaller, with a 120 MB total per submission. They are saved in Google Drive; their links are recorded in the sheet.</p>
+      <p class="footer-note">Pictures are uploaded without resizing or recompression. Each picture must be 3 MB or smaller, with a 120 MB total per submission. They are saved in Google Drive; their links are recorded in the sheet. An unfinished form is automatically saved in this browser for recovery on this device.</p>
     </main>
 
     <script>
-      const INITIAL_ASSETS = 10;
-      const MAX_ASSETS = 40;
       const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
       const MAX_TOTAL_IMAGE_BYTES = 120 * 1024 * 1024;
+      const MAX_SUBMITTED_ASSETS = 1000;
+      let roomTypes = [];
+      let inventorySections = [];
       const assetList = document.getElementById('asset-list');
-      const addButton = document.getElementById('add-asset');
+      const roomTypeSelect = document.getElementById('room-type');
       const submitButton = document.getElementById('submit-button');
       const printQrButton = document.getElementById('print-room-qrs');
       const formMessage = document.getElementById('form-message');
+      const draftStatus = document.getElementById('draft-status');
       const selectedPhotos = new WeakMap();
+      const photoControllers = new WeakMap();
+      let checklistState = new Map();
+      const DRAFT_DB_NAME = 'room-inventory-drafts';
+      const DRAFT_DB_VERSION = 1;
+      let draftDb;
+      let draftSaveTimer;
+      let draftSaveQueue = Promise.resolve();
+      let draftStorageError = false;
       let slotCount = 0;
 
       function updateSlotCount() {
-        document.getElementById('slot-count').textContent =
-          slotCount + ' of ' + MAX_ASSETS + ' slots';
-        addButton.disabled = slotCount >= MAX_ASSETS;
+        document.getElementById('slot-count').textContent = slotCount
+          ? slotCount + ' checklist items'
+          : 'Select a room type';
       }
 
-      function addAssetSlot() {
-        if (slotCount >= MAX_ASSETS) return;
-        slotCount += 1;
-
+      function addAssetSlot(item, expectedQuantity, savedAsset) {
         const card = document.createElement('div');
         card.className = 'asset-card';
-        card.dataset.assetIndex = String(slotCount);
+        card.dataset.assetIndex = String(item.id);
 
         const number = document.createElement('span');
         number.className = 'asset-number';
-        number.textContent = String(slotCount).padStart(2, '0');
+        number.textContent = String(item.id).padStart(2, '0');
         number.setAttribute('aria-hidden', 'true');
 
         const nameField = document.createElement('div');
         const nameLabel = document.createElement('label');
-        nameLabel.htmlFor = 'asset-name-' + slotCount;
-        nameLabel.textContent = 'Asset name';
+        nameLabel.htmlFor = 'asset-name-' + item.id;
+        nameLabel.textContent = 'Checklist item';
         const nameInput = document.createElement('input');
         nameInput.id = nameLabel.htmlFor;
         nameInput.type = 'text';
-        nameInput.maxLength = 120;
-        nameInput.placeholder = 'e.g. Bedside lamp';
-        nameInput.autocomplete = 'off';
+        nameInput.value = item.name;
+        nameInput.readOnly = true;
         nameField.append(nameLabel, nameInput);
-        const descriptionLabel = document.createElement('label');
-        descriptionLabel.htmlFor = 'asset-description-' + slotCount;
-        descriptionLabel.textContent = 'Description';
-        const descriptionInput = document.createElement('textarea');
-        descriptionInput.id = descriptionLabel.htmlFor;
-        descriptionInput.maxLength = 500;
-        descriptionInput.rows = 3;
-        descriptionInput.placeholder = 'Optional details about this asset';
-        nameField.append(descriptionLabel, descriptionInput);
+        const expected = document.createElement('p');
+        expected.className = 'expected-quantity';
+        expected.textContent = 'Expected quantity: '
+          + (expectedQuantity == null ? 'Not listed' : expectedQuantity);
+        nameField.appendChild(expected);
+        const quantityLabel = document.createElement('label');
+        quantityLabel.htmlFor = 'asset-quantity-' + item.id;
+        quantityLabel.textContent = 'Actual quantity';
+        const quantityInput = document.createElement('input');
+        quantityInput.id = quantityLabel.htmlFor;
+        quantityInput.className = 'quantity-input';
+        quantityInput.type = 'number';
+        quantityInput.min = '0';
+          quantityInput.max = String(MAX_SUBMITTED_ASSETS);
+        quantityInput.step = '1';
+          const savedQuantity = savedAsset && savedAsset.quantityEdited
+            ? Number(savedAsset.quantity)
+            : expectedQuantity || 0;
+          const initialQuantity = Number.isInteger(savedQuantity)
+              && savedQuantity >= 0 && savedQuantity <= MAX_SUBMITTED_ASSETS
+            ? savedQuantity
+            : expectedQuantity || 0;
+          quantityInput.value = String(initialQuantity);
+          quantityInput.dataset.lastValid = String(initialQuantity);
+          quantityInput.dataset.quantityEdited = savedAsset && savedAsset.quantityEdited ? 'true' : 'false';
+          quantityInput.dataset.lastEdited = quantityInput.dataset.quantityEdited;
+          quantityInput.addEventListener('input', function() {
+            quantityInput.dataset.quantityEdited = 'true';
+            scheduleDraftSave();
+          });
+          quantityInput.addEventListener('change', function() {
+            const quantityText = quantityInput.value.trim();
+            const quantity = Number(quantityText);
+            if (!quantityText || !Number.isInteger(quantity) || quantity < 0
+                || quantity > MAX_SUBMITTED_ASSETS) {
+              showMessage('Actual quantities must be whole numbers from 0 to '
+                + MAX_SUBMITTED_ASSETS + '.', 'error');
+              quantityInput.value = quantityInput.dataset.lastValid;
+              quantityInput.dataset.quantityEdited = quantityInput.dataset.lastEdited;
+              scheduleDraftSave();
+              return;
+            }
 
-        const photoField = document.createElement('div');
-        photoField.className = 'photo-field';
-        const photoLabel = document.createElement('label');
-        photoLabel.htmlFor = 'asset-photo-' + slotCount;
-        photoLabel.textContent = 'Asset picture';
-        const photoInput = document.createElement('input');
-        photoInput.id = photoLabel.htmlFor;
-        photoInput.type = 'file';
-        photoInput.accept = 'image/jpeg,image/png,image/gif,image/webp';
-        const chooseButton = document.createElement('button');
-        chooseButton.type = 'button';
-        chooseButton.className = 'secondary photo-action-button';
-        chooseButton.textContent = 'Choose file';
-        chooseButton.setAttribute('aria-label', 'Choose an asset picture from files');
-        const photoActions = document.createElement('div');
-        photoActions.className = 'photo-actions';
-        const preview = document.createElement('img');
-        preview.className = 'asset-photo';
-        preview.alt = 'Selected asset picture preview';
-        const photoPreview = document.createElement('div');
-        photoPreview.className = 'photo-preview';
-        const removePhotoButton = document.createElement('button');
-        removePhotoButton.type = 'button';
-        removePhotoButton.className = 'remove-photo-button';
-        removePhotoButton.textContent = '×';
-        removePhotoButton.setAttribute('aria-label', 'Remove selected picture');
-        removePhotoButton.title = 'Remove picture';
-        const photoSize = document.createElement('p');
-        photoSize.className = 'photo-size';
-        photoSize.setAttribute('aria-live', 'polite');
-        photoPreview.append(preview, removePhotoButton);
-        function setSelectedPhoto(file) {
-          photoInput.value = '';
-          if (preview.src.indexOf('blob:') === 0) URL.revokeObjectURL(preview.src);
-          preview.classList.remove('visible');
-          preview.removeAttribute('src');
-          photoPreview.classList.remove('visible');
-          selectedPhotos.delete(card);
-          if (file) {
-            selectedPhotos.set(card, file);
-            preview.src = URL.createObjectURL(file);
-            preview.classList.add('visible');
-            photoPreview.classList.add('visible');
-            photoSize.textContent = 'File size: ' + formatFileSize(file.size);
-            photoSize.classList.add('visible');
-          } else {
-            photoSize.classList.remove('visible');
-            photoSize.textContent = '';
+            const otherQuantityTotal = Array.from(assetList.querySelectorAll('.asset-card'))
+              .filter(function(otherCard) { return otherCard !== card; })
+              .reduce(function(total, otherCard) {
+                return total + (Number(otherCard.querySelector('.quantity-input').value) || 0);
+              }, 0);
+            if (otherQuantityTotal + quantity > MAX_SUBMITTED_ASSETS
+                && quantity > Number(quantityInput.dataset.lastValid)) {
+              showMessage('A room can have no more than ' + MAX_SUBMITTED_ASSETS + ' individual assets.', 'error');
+              quantityInput.value = quantityInput.dataset.lastValid;
+              quantityInput.dataset.quantityEdited = quantityInput.dataset.lastEdited;
+              scheduleDraftSave();
+              return;
+            }
+
+            captureChecklistState();
+            const state = checklistState.get(item.id);
+            state.quantity = String(quantity);
+            state.quantityEdited = true;
+            checklistState.set(item.id, state);
+            quantityInput.dataset.lastValid = String(quantity);
+            quantityInput.dataset.quantityEdited = 'true';
+            quantityInput.dataset.lastEdited = 'true';
+            renderUnitInputs(card, item, quantity, state.units);
+            formMessage.className = 'form-message';
+            scheduleDraftSave();
+          });
+          nameField.append(quantityLabel, quantityInput);
+
+          const unitList = document.createElement('div');
+          unitList.className = 'unit-list';
+          card.append(number, nameField, unitList);
+          renderUnitInputs(card, item, initialQuantity, savedAsset && savedAsset.units);
+          return card;
+      }
+
+      function addUnitSlot(item, unitNumber, savedUnit) {
+          const card = document.createElement('div');
+          card.className = 'unit-card';
+          card.dataset.assetIndex = String(item.id);
+          card.dataset.unitNumber = String(unitNumber);
+          card.dataset.photoKey = item.id + ':' + unitNumber;
+          const unitName = item.name + ' ' + unitNumber;
+
+          const title = document.createElement('h4');
+          title.className = 'unit-title';
+          title.textContent = unitName;
+
+          const descriptionField = document.createElement('div');
+          descriptionField.className = 'unit-description';
+          const descriptionLabel = document.createElement('label');
+          descriptionLabel.htmlFor = 'asset-description-' + item.id + '-' + unitNumber;
+          descriptionLabel.textContent = 'Description';
+          const descriptionInput = document.createElement('textarea');
+          descriptionInput.id = descriptionLabel.htmlFor;
+          descriptionInput.maxLength = 500;
+          descriptionInput.rows = 3;
+          descriptionInput.placeholder = 'Optional details about this item';
+          descriptionInput.value = savedUnit ? savedUnit.description || '' : '';
+          descriptionInput.addEventListener('input', scheduleDraftSave);
+          descriptionField.append(descriptionLabel, descriptionInput);
+
+          const photoField = document.createElement('div');
+          photoField.className = 'photo-field';
+          const photoLabel = document.createElement('label');
+          photoLabel.htmlFor = 'asset-photo-' + item.id + '-' + unitNumber;
+          photoLabel.textContent = 'Picture';
+          const photoInput = document.createElement('input');
+          photoInput.id = photoLabel.htmlFor;
+          photoInput.type = 'file';
+          photoInput.accept = 'image/jpeg,image/png,image/gif,image/webp';
+          const chooseButton = document.createElement('button');
+          chooseButton.type = 'button';
+          chooseButton.className = 'secondary photo-action-button';
+          chooseButton.textContent = 'Choose file';
+          chooseButton.setAttribute('aria-label', 'Choose a picture for ' + unitName);
+          const photoActions = document.createElement('div');
+          photoActions.className = 'photo-actions';
+          const preview = document.createElement('img');
+          preview.className = 'asset-photo';
+          preview.alt = 'Selected picture preview for ' + unitName;
+          const photoPreview = document.createElement('div');
+          photoPreview.className = 'photo-preview';
+          const removePhotoButton = document.createElement('button');
+          removePhotoButton.type = 'button';
+          removePhotoButton.className = 'remove-photo-button';
+          removePhotoButton.textContent = '×';
+          removePhotoButton.setAttribute('aria-label', 'Remove picture for ' + unitName);
+          removePhotoButton.title = 'Remove picture';
+          const photoSize = document.createElement('p');
+          photoSize.className = 'photo-size';
+          photoSize.setAttribute('aria-live', 'polite');
+          photoPreview.append(preview, removePhotoButton);
+          function setSelectedPhoto(file) {
+            photoInput.value = '';
+            if (preview.src.indexOf('blob:') === 0) URL.revokeObjectURL(preview.src);
+            preview.classList.remove('visible');
+            preview.removeAttribute('src');
+            photoPreview.classList.remove('visible');
+            selectedPhotos.delete(card);
+            if (file) {
+              selectedPhotos.set(card, file);
+              preview.src = URL.createObjectURL(file);
+              preview.classList.add('visible');
+              photoPreview.classList.add('visible');
+              photoSize.textContent = 'File size: ' + formatFileSize(file.size);
+              photoSize.classList.add('visible');
+            } else {
+              photoSize.classList.remove('visible');
+              photoSize.textContent = '';
+            }
           }
-        }
-        photoInput.addEventListener('change', function() {
-          setSelectedPhoto(photoInput.files[0]);
-        });
-        chooseButton.addEventListener('click', function() {
-          photoInput.click();
-        });
-        removePhotoButton.addEventListener('click', function() {
-          photoInput.value = '';
-          setSelectedPhoto(null);
-        });
-        photoActions.append(chooseButton);
-        photoField.append(photoLabel, photoActions, photoInput, photoPreview, photoSize);
+          photoControllers.set(card, setSelectedPhoto);
+          photoInput.addEventListener('change', function() {
+            const file = photoInput.files[0];
+            setSelectedPhoto(file);
+            saveDraftPhoto(card, file);
+            scheduleDraftSave();
+          });
+          chooseButton.addEventListener('click', function() {
+            photoInput.click();
+          });
+          removePhotoButton.addEventListener('click', function() {
+            photoInput.value = '';
+            setSelectedPhoto(null);
+            saveDraftPhoto(card, null);
+            scheduleDraftSave();
+          });
+          photoActions.append(chooseButton);
+          photoField.append(photoLabel, photoActions, photoInput, photoPreview, photoSize);
+          card.append(title, descriptionField, photoField);
+          if (savedUnit && savedUnit.photo) setSelectedPhoto(savedUnit.photo);
+          return card;
+      }
 
-        card.append(number, nameField, photoField);
-        assetList.appendChild(card);
+      function renderUnitInputs(assetCard, item, quantity, savedUnits) {
+          const unitList = assetCard.querySelector('.unit-list');
+          unitList.querySelectorAll('.asset-photo').forEach(function(preview) {
+            if (preview.src.indexOf('blob:') === 0) URL.revokeObjectURL(preview.src);
+          });
+          unitList.replaceChildren();
+          const unitsByNumber = new Map((savedUnits || []).map(function(unit) {
+            return [Number(unit.unitNumber), unit];
+          }));
+          for (let unitNumber = 1; unitNumber <= quantity; unitNumber += 1) {
+            unitList.appendChild(addUnitSlot(item, unitNumber, unitsByNumber.get(unitNumber)));
+          }
+      }
+
+      function captureChecklistState() {
+          Array.from(assetList.querySelectorAll('.asset-card')).forEach(function(card) {
+            const id = Number(card.dataset.assetIndex);
+            const quantityInput = card.querySelector('.quantity-input');
+            const existing = checklistState.get(id) || { id: id, units: [] };
+            const unitsByNumber = new Map((existing.units || []).map(function(unit) {
+              return [Number(unit.unitNumber), unit];
+            }));
+            card.querySelectorAll('.unit-card').forEach(function(unitCard) {
+              const unitNumber = Number(unitCard.dataset.unitNumber);
+              unitsByNumber.set(unitNumber, {
+                unitNumber: unitNumber,
+                description: unitCard.querySelector('textarea').value,
+                photo: selectedPhotos.get(unitCard)
+              });
+            });
+            checklistState.set(id, {
+              id: id,
+              quantity: quantityInput.value,
+              quantityEdited: quantityInput.dataset.quantityEdited === 'true',
+              units: Array.from(unitsByNumber.values()).sort(function(a, b) {
+                return a.unitNumber - b.unitNumber;
+              })
+            });
+          });
+          return Array.from(checklistState.values());
+      }
+
+      function renderChecklist(roomType, savedAssets) {
+        if (savedAssets) {
+          checklistState = new Map(savedAssets.map(function(asset) {
+            const units = Array.isArray(asset.units)
+              ? asset.units
+              : (asset.description ? [{ unitNumber: 1, description: asset.description }] : []);
+            return [Number(asset.id), {
+              id: Number(asset.id),
+              quantity: asset.quantity == null ? '' : String(asset.quantity),
+              quantityEdited: Boolean(asset.quantityEdited),
+              units: units
+            }];
+          }));
+        }
+        const previousAssets = captureChecklistState();
+        const stateById = new Map(previousAssets.map(function(asset) {
+          return [Number(asset.id), asset];
+        }));
+        assetList.querySelectorAll('.asset-photo').forEach(function(preview) {
+          if (preview.src.indexOf('blob:') === 0) URL.revokeObjectURL(preview.src);
+        });
+        assetList.replaceChildren();
+        slotCount = 0;
+        const roomIndex = roomTypes.indexOf(roomType);
+        if (roomIndex < 0) {
+          updateSlotCount();
+          return;
+        }
+
+        inventorySections.forEach(function(section) {
+          const visibleItems = section.items.filter(function(item) {
+            return Number(item.quantities[roomIndex]) > 0;
+          });
+          if (visibleItems.length === 0) return;
+
+          const heading = document.createElement('h3');
+          heading.className = 'asset-section-title';
+          heading.textContent = section.name;
+          assetList.appendChild(heading);
+          visibleItems.forEach(function(item) {
+            const card = addAssetSlot(
+              item,
+              item.quantities[roomIndex],
+              stateById.get(item.id)
+            );
+            assetList.appendChild(card);
+            slotCount += 1;
+          });
+        });
         updateSlotCount();
       }
 
@@ -488,6 +734,277 @@
         if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
         return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
       }
+
+      function loadInventoryChecklist() {
+        return new Promise(function(resolve, reject) {
+          google.script.run
+            .withSuccessHandler(function(catalog) {
+              if (!catalog || !Array.isArray(catalog.roomTypes)
+                  || !Array.isArray(catalog.sections) || catalog.roomTypes.length === 0) {
+                reject(new Error('The Inventory List sheet does not contain a usable checklist.'));
+                return;
+              }
+              roomTypes = catalog.roomTypes;
+              inventorySections = catalog.sections;
+              while (roomTypeSelect.options.length > 1) roomTypeSelect.remove(1);
+              roomTypes.forEach(function(roomType) {
+                const option = document.createElement('option');
+                option.value = roomType;
+                option.textContent = roomType;
+                roomTypeSelect.appendChild(option);
+              });
+              resolve(true);
+            })
+            .withFailureHandler(function(error) {
+              reject(new Error(error && error.message
+                ? error.message
+                : 'Could not load the checklist from the Inventory List sheet.'));
+            })
+            .getInventoryChecklist();
+        });
+      }
+
+      function openDraftDatabase() {
+        return new Promise(function(resolve, reject) {
+          if (!window.indexedDB) {
+            reject(new Error('This browser does not support local draft recovery.'));
+            return;
+          }
+          const request = window.indexedDB.open(DRAFT_DB_NAME, DRAFT_DB_VERSION);
+          request.onupgradeneeded = function() {
+            const database = request.result;
+            if (!database.objectStoreNames.contains('draft')) database.createObjectStore('draft');
+            if (!database.objectStoreNames.contains('photos')) database.createObjectStore('photos');
+          };
+          request.onsuccess = function() { resolve(request.result); };
+          request.onerror = function() { reject(request.error || new Error('Could not open local draft storage.')); };
+        });
+      }
+
+      function readDraftValue(storeName, key) {
+        return new Promise(function(resolve, reject) {
+          const request = draftDb.transaction(storeName, 'readonly').objectStore(storeName).get(key);
+          request.onsuccess = function() { resolve(request.result); };
+          request.onerror = function() { reject(request.error || new Error('Could not read the saved draft.')); };
+        });
+      }
+
+      function readSavedPhotos() {
+        return new Promise(function(resolve, reject) {
+          const request = draftDb.transaction('photos', 'readonly').objectStore('photos').getAll();
+          request.onsuccess = function() { resolve(request.result); };
+          request.onerror = function() { reject(request.error || new Error('Could not read saved pictures.')); };
+        });
+      }
+
+      function writeDraft(stores, update) {
+        return new Promise(function(resolve, reject) {
+          const transaction = draftDb.transaction(stores, 'readwrite');
+          transaction.oncomplete = resolve;
+          transaction.onerror = function() {
+            reject(transaction.error || new Error('Could not save the local draft.'));
+          };
+          transaction.onabort = function() {
+            reject(transaction.error || new Error('Saving the local draft was interrupted.'));
+          };
+          update(transaction);
+        });
+      }
+
+      function setDraftStatus(message, isError) {
+        draftStatus.textContent = message;
+        draftStatus.style.color = isError ? '#9c302a' : '';
+      }
+
+      function queueDraftWrite(update) {
+        setDraftStatus('Saving a recovery draft on this device…', false);
+        draftSaveQueue = draftSaveQueue.then(async function() {
+          await draftReady;
+          if (!draftDb) return;
+          await update();
+          setDraftStatus(
+            draftStorageError
+              ? 'Some recovery data could not be saved in this browser. Keep this page open until inventory is submitted.'
+              : 'Recovery draft saved on this device.',
+            draftStorageError
+          );
+        }).catch(function(error) {
+          console.error(error);
+          draftStorageError = true;
+          setDraftStatus(
+            'Could not save the recovery draft in this browser. Keep this page open until inventory is submitted.',
+            true
+          );
+        });
+        return draftSaveQueue;
+      }
+
+      function getDraftData() {
+        const states = captureChecklistState();
+        const assets = states.map(function(asset) {
+          return {
+            id: asset.id,
+            quantity: asset.quantity,
+            quantityEdited: asset.quantityEdited,
+            units: asset.units.map(function(unit) {
+              return {
+                unitNumber: unit.unitNumber,
+                description: unit.description
+              };
+            })
+          };
+        });
+        const roomNumber = document.getElementById('room-number').value;
+        const roomType = document.getElementById('room-type').value;
+        const hasContent = Boolean(roomNumber.trim() || roomType
+          || states.some(function(asset) {
+            return asset.quantityEdited || asset.units.some(function(unit) {
+              return unit.description.trim() || unit.photo;
+            });
+          }));
+        return {
+          hasContent: hasContent,
+          data: { roomNumber: roomNumber, roomType: roomType, assets: assets }
+        };
+      }
+
+      function saveDraftMetadata() {
+        return queueDraftWrite(function() {
+          const draft = getDraftData();
+          return writeDraft(['draft', 'photos'], function(transaction) {
+            const draftStore = transaction.objectStore('draft');
+            const photoStore = transaction.objectStore('photos');
+            if (draft.hasContent) {
+              draftStore.put(draft.data, 'current');
+            } else {
+              draftStore.delete('current');
+              photoStore.clear();
+            }
+          });
+        });
+      }
+
+      function saveDraftPhoto(card, file) {
+        const itemId = Number(card.dataset.assetIndex);
+        const unitNumber = Number(card.dataset.unitNumber);
+        const key = itemId + ':' + unitNumber;
+        const draft = getDraftData();
+        queueDraftWrite(function() {
+          return writeDraft(['draft', 'photos'], function(transaction) {
+            const draftStore = transaction.objectStore('draft');
+            const photoStore = transaction.objectStore('photos');
+            if (file) {
+              photoStore.put({
+                key: key,
+                itemId: itemId,
+                unitNumber: unitNumber,
+                blob: file,
+                name: file.name,
+                type: file.type,
+                lastModified: file.lastModified
+              }, key);
+              if (unitNumber === 1) photoStore.delete(itemId);
+            } else {
+              photoStore.delete(key);
+              if (unitNumber === 1) photoStore.delete(itemId);
+            }
+            if (draft.hasContent) {
+              draftStore.put(draft.data, 'current');
+            } else {
+              draftStore.delete('current');
+              photoStore.clear();
+            }
+          });
+        });
+      }
+
+      function scheduleDraftSave() {
+        window.clearTimeout(draftSaveTimer);
+        draftSaveTimer = window.setTimeout(saveDraftMetadata, 400);
+      }
+
+      async function restoreDraft() {
+        const saved = await readDraftValue('draft', 'current');
+        if (!saved) return false;
+        const photos = await readSavedPhotos();
+        document.getElementById('room-number').value = saved.roomNumber || '';
+        document.getElementById('room-type').value = saved.roomType || '';
+        renderChecklist(saved.roomType, saved.assets || []);
+        photos.forEach(function(photo) {
+          const itemId = Number(photo.itemId == null ? photo.index : photo.itemId);
+          const unitNumber = Number(photo.unitNumber || 1);
+          const file = new File([photo.blob], photo.name, {
+            type: photo.type,
+            lastModified: photo.lastModified
+          });
+          const state = checklistState.get(itemId) || {
+            id: itemId,
+            quantity: '',
+            quantityEdited: false,
+            units: []
+          };
+          const units = new Map((state.units || []).map(function(unit) {
+            return [Number(unit.unitNumber), unit];
+          }));
+          const unitState = units.get(unitNumber) || { unitNumber: unitNumber, description: '' };
+          unitState.photo = file;
+          units.set(unitNumber, unitState);
+          state.units = Array.from(units.values());
+          checklistState.set(itemId, state);
+          const itemCard = Array.from(assetList.querySelectorAll('.asset-card')).find(function(item) {
+            return Number(item.dataset.assetIndex) === itemId;
+          });
+          if (itemCard) {
+            const unitCard = Array.from(itemCard.querySelectorAll('.unit-card')).find(function(unit) {
+              return Number(unit.dataset.unitNumber) === unitNumber;
+            });
+            if (unitCard) photoControllers.get(unitCard)(file);
+          }
+        });
+        setDraftStatus('Recovered an unfinished draft saved in this browser.', false);
+        return true;
+      }
+
+      async function clearSavedDraft() {
+        if (!draftDb) return;
+        await writeDraft(['draft', 'photos'], function(transaction) {
+          transaction.objectStore('draft').clear();
+          transaction.objectStore('photos').clear();
+        });
+      }
+
+      submitButton.disabled = true;
+      showMessage('Loading room checklist…', 'info');
+      const catalogReady = loadInventoryChecklist().then(function() {
+        submitButton.disabled = false;
+        formMessage.className = 'form-message';
+        return true;
+      }).catch(function(error) {
+        console.error(error);
+        showMessage(error.message || 'Could not load the checklist from the Inventory List sheet.', 'error');
+        setDraftStatus('The form is unavailable until its checklist can be loaded.', true);
+        return false;
+      });
+      const draftReady = catalogReady.then(async function(loaded) {
+        if (!loaded) return false;
+        try {
+          draftDb = await openDraftDatabase();
+          return await restoreDraft();
+        } catch (error) {
+          console.error(error);
+          setDraftStatus(
+            'Automatic draft recovery is unavailable in this browser. Keep this page open until inventory is submitted.',
+            true
+          );
+          return false;
+        }
+      });
+
+      document.getElementById('room-number').addEventListener('input', scheduleDraftSave);
+      document.getElementById('room-type').addEventListener('change', function() {
+        renderChecklist(document.getElementById('room-type').value);
+        scheduleDraftSave();
+      });
 
       function escapeHtml(value) {
         return String(value).replace(/[&<>"']/g, function(character) {
@@ -578,8 +1095,6 @@
         });
       }
 
-      addButton.addEventListener('click', addAssetSlot);
-
       document.getElementById('inventory-form').addEventListener('submit', async function(event) {
         event.preventDefault();
         formMessage.className = 'form-message';
@@ -594,35 +1109,60 @@
         const assetCards = Array.from(assetList.querySelectorAll('.asset-card'));
         const entries = [];
         let totalBytes = 0;
+        let totalAssets = 0;
         showMessage('Preparing pictures for upload…', 'info');
         try {
           for (let i = 0; i < assetCards.length; i += 1) {
+            const quantityInput = assetCards[i].querySelector('.quantity-input');
+            const quantityText = quantityInput.value.trim();
+            const quantity = Number(quantityText);
+            if (!quantityText || !Number.isInteger(quantity) || quantity < 0
+                || quantity > MAX_SUBMITTED_ASSETS) {
+              showMessage('Actual quantities must be whole numbers from 0 to '
+                + MAX_SUBMITTED_ASSETS + '.', 'error');
+              return;
+            }
             const name = assetCards[i].querySelector('input[type="text"]').value.trim();
-            const file = selectedPhotos.get(assetCards[i]);
-            if (!name && !file) continue;
-            if (!name || !file) {
-              showMessage('For each asset you enter, provide both its name and picture.', 'error');
+            const unitCards = Array.from(assetCards[i].querySelectorAll('.unit-card'));
+            if (unitCards.length !== quantity) {
+              showMessage('Update the actual quantity before saving its individual entries.', 'error');
               return;
             }
-            if (!file.type.match(/^image\/(jpeg|png|gif|webp)$/)) {
-              showMessage('Use a JPG, PNG, GIF, or WEBP picture for each asset.', 'error');
-              return;
+            for (let unitIndex = 0; unitIndex < unitCards.length; unitIndex += 1) {
+              const unitCard = unitCards[unitIndex];
+              const unitNumber = Number(unitCard.dataset.unitNumber);
+              const unitName = name + ' ' + unitNumber;
+              const file = selectedPhotos.get(unitCard);
+              if (!file) {
+                showMessage('Add a picture for ' + unitName + '.', 'error');
+                return;
+              }
+              if (!file.type.match(/^image\/(jpeg|png|gif|webp)$/)) {
+                showMessage('Use a JPG, PNG, GIF, or WEBP picture for ' + unitName + '.', 'error');
+                return;
+              }
+              if (file.size > MAX_IMAGE_BYTES) {
+                showMessage('Each picture must be 3 MB or smaller.', 'error');
+                return;
+              }
+              totalBytes += file.size;
+              totalAssets += 1;
+              if (totalBytes > MAX_TOTAL_IMAGE_BYTES) {
+                showMessage('The pictures in one submission must total 120 MB or less.', 'error');
+                return;
+              }
+              if (totalAssets > MAX_SUBMITTED_ASSETS) {
+                showMessage('A room can have no more than ' + MAX_SUBMITTED_ASSETS + ' individual assets.', 'error');
+                return;
+              }
+              const description = unitCard.querySelector('textarea').value.trim();
+              entries.push({
+                name: unitName,
+                description: description,
+                quantity: 1,
+                dataUrl: await fileToDataUrl(file)
+              });
             }
-            if (file.size > MAX_IMAGE_BYTES) {
-              showMessage('Each picture must be 3 MB or smaller.', 'error');
-              return;
-            }
-            totalBytes += file.size;
-            if (totalBytes > MAX_TOTAL_IMAGE_BYTES) {
-              showMessage('The pictures in one submission must total 120 MB or less.', 'error');
-              return;
-            }
-            const description = assetCards[i].querySelector('textarea').value.trim();
-            entries.push({
-              name: name,
-              description: description,
-              dataUrl: await fileToDataUrl(file)
-            });
           }
         } catch (error) {
           showMessage(error.message || 'Could not read the selected pictures.', 'error');
@@ -630,27 +1170,41 @@
         }
 
         if (entries.length === 0) {
-          showMessage('Enter at least one asset name and upload its picture.', 'error');
+          showMessage('Set an actual quantity above 0 for at least one checklist item.', 'error');
           return;
         }
 
         submitButton.disabled = true;
-        addButton.disabled = true;
         submitButton.textContent = 'Saving…';
+        window.clearTimeout(draftSaveTimer);
+        await saveDraftMetadata();
+        await draftSaveQueue;
         showMessage('Saving inventory and pictures…', 'info');
 
         google.script.run
-          .withSuccessHandler(function(result) {
-            showMessage('Saved ' + result.saved + ' asset' + (result.saved === 1 ? '' : 's') + ' for room ' + roomNumber + '.', 'success');
+          .withSuccessHandler(async function(result) {
             document.getElementById('inventory-form').reset();
             assetList.querySelectorAll('.asset-photo').forEach(function(preview) {
               if (preview.src.indexOf('blob:') === 0) URL.revokeObjectURL(preview.src);
             });
             assetList.replaceChildren();
             slotCount = 0;
-            for (let i = 0; i < INITIAL_ASSETS; i += 1) addAssetSlot();
+            checklistState = new Map();
+            renderChecklist('');
             submitButton.disabled = false;
             submitButton.textContent = 'Save inventory';
+            window.clearTimeout(draftSaveTimer);
+            await saveDraftMetadata();
+            await draftSaveQueue;
+            try {
+              await clearSavedDraft();
+              draftStorageError = false;
+              setDraftStatus('Submitted inventory; the local recovery draft was cleared.', false);
+            } catch (error) {
+              console.error(error);
+              setDraftStatus('Inventory was submitted, but the local recovery draft could not be cleared.', true);
+            }
+            showMessage('Saved ' + result.saved + ' asset' + (result.saved === 1 ? '' : 's') + ' for room ' + roomNumber + '.', 'success');
           })
           .withFailureHandler(function(error) {
             showMessage(error && error.message ? error.message : 'Could not save the inventory. Please try again.', 'error');
@@ -665,7 +1219,7 @@
           });
       });
 
-      for (let i = 0; i < INITIAL_ASSETS; i += 1) addAssetSlot();
+      updateSlotCount();
     </script>
   </body>
 </html>

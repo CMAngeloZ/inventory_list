@@ -1,10 +1,11 @@
 const INVENTORY_SHEET_NAME = 'Room Inventory';
+const INVENTORY_LIST_SHEET_NAME = 'Inventory List';
 const PHOTO_FOLDER_NAME = 'Hotel Room Asset Photos';
-const MAX_ASSETS = 40;
+const MAX_ASSETS = 1000;
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 const MAX_TOTAL_IMAGE_BYTES = 120 * 1024 * 1024;
 const INVENTORY_HEADERS = [
-  'Submitted at', 'Room number', 'Room type', 'Asset name', 'Description',
+  'Submitted at', 'Room number', 'Room type', 'Asset name', 'Quantity', 'Description',
   'Picture URL', 'QR Code ID', 'QR Code URL'
 ];
 const QR_VERSION = 6;
@@ -57,6 +58,12 @@ function submitInventory(payload) {
   const decodedAssets = completedAssets.map(function(asset) {
     const name = cleanText(asset.name, 120, 'Asset name');
     const description = cleanOptionalText(asset.description, 500, 'Description');
+    const quantity = asset.quantity == null || String(asset.quantity).trim() === ''
+      ? 1
+      : Number(asset.quantity);
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 999) {
+      throw new Error('Each submitted item quantity must be a whole number from 1 to 999.');
+    }
     const image = decodeImage(asset.dataUrl);
     totalImageBytes += image.bytes.length;
 
@@ -67,7 +74,7 @@ function submitInventory(payload) {
       throw new Error('The pictures in one submission must total 120 MB or less.');
     }
 
-    return { name: name, description: description, image: image };
+    return { name: name, description: description, quantity: quantity, image: image };
   });
 
   const spreadsheet = getInventorySpreadsheet();
@@ -91,7 +98,7 @@ function submitInventory(payload) {
 
     return [
       new Date(), roomNumber, roomType, asset.name, asset.description,
-      photoFile.getUrl(), barcodeId, qrCodeFile.getUrl()
+      photoFile.getUrl(), barcodeId, qrCodeFile.getUrl(), asset.quantity
     ];
   });
 
@@ -102,6 +109,117 @@ function submitInventory(payload) {
   formatSubmissionTimestamps(sheet);
 
   return { saved: rows.length };
+}
+
+function getInventoryChecklist() {
+  const sheet = getInventorySpreadsheet().getSheetByName(INVENTORY_LIST_SHEET_NAME);
+  if (!sheet) {
+    throw new Error(
+      'The required "' + INVENTORY_LIST_SHEET_NAME + '" sheet was not found in the connected spreadsheet.'
+    );
+  }
+
+  const rows = sheet.getDataRange().getDisplayValues();
+  function normalizeHeader(value) {
+    return String(value || '').trim().toUpperCase().replace(/[^A-Z0-9]+/g, ' ');
+  }
+
+  let headerRowIndex = -1;
+  let numberColumn = -1;
+  let itemColumn = -1;
+  for (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {
+    const row = rows[rowIndex];
+    const numberIndex = row.findIndex(function(value) {
+      return ['NO', 'NO ', 'S NO', 'SR NO'].indexOf(normalizeHeader(value)) >= 0;
+    });
+    const descriptionIndex = row.findIndex(function(value) {
+      const header = normalizeHeader(value);
+      return header.indexOf('ITEM DESCRIP') === 0 || header.indexOf('ITEM DISCRIP') === 0;
+    });
+    if (numberIndex >= 0 && descriptionIndex >= 0) {
+      headerRowIndex = rowIndex;
+      numberColumn = numberIndex;
+      itemColumn = descriptionIndex;
+      break;
+    }
+  }
+  if (headerRowIndex < 0) {
+    throw new Error(
+      'The "' + INVENTORY_LIST_SHEET_NAME
+        + '" sheet must have a NO column and an ITEM DESCRIPTION column.'
+    );
+  }
+
+  let roomHeaderRowIndex = -1;
+  let roomColumns = [];
+  const lastHeaderCandidate = Math.min(rows.length, headerRowIndex + 6);
+  for (let rowIndex = headerRowIndex + 1; rowIndex < lastHeaderCandidate; rowIndex += 1) {
+    const columns = [];
+    for (let column = itemColumn + 1; column < rows[rowIndex].length; column += 1) {
+      const label = String(rows[rowIndex][column] || '').trim();
+      if (!label || normalizeHeader(label) === 'QTY' || !isNaN(Number(label))) continue;
+      columns.push({ index: column, label: label });
+    }
+    if (columns.length >= 2) {
+      roomHeaderRowIndex = rowIndex;
+      roomColumns = columns;
+      break;
+    }
+  }
+  if (roomHeaderRowIndex < 0) {
+    throw new Error(
+      'Could not find room-type quantity headings below the item-description header in "'
+        + INVENTORY_LIST_SHEET_NAME + '".'
+    );
+  }
+
+  const roomTypes = roomColumns.map(function(column) {
+    return column.label.toLowerCase().replace(/\b[a-z]/g, function(letter) {
+      return letter.toUpperCase();
+    });
+  });
+  const sections = [];
+  let currentSection = 'ROOM ITEMS';
+  let nextId = 1;
+  for (let rowIndex = roomHeaderRowIndex + 1; rowIndex < rows.length; rowIndex += 1) {
+    const row = rows[rowIndex];
+    const numberText = String(row[numberColumn] || '').trim();
+    const name = String(row[itemColumn] || '').trim();
+    if (!name) {
+      if (numberText && isNaN(Number(numberText))) currentSection = numberText;
+      continue;
+    }
+
+    const suppliedId = Number(numberText);
+    const id = Number.isSafeInteger(suppliedId) && suppliedId > 0 ? suppliedId : nextId;
+    nextId = Math.max(nextId, id + 1);
+    const quantities = roomColumns.map(function(column) {
+      const value = String(row[column.index] || '').trim();
+      if (!value) return null;
+      const quantity = Number(value);
+      if (!Number.isSafeInteger(quantity) || quantity < 0) {
+        throw new Error(
+          'Invalid expected quantity on row ' + (rowIndex + 1) + ' of "'
+            + INVENTORY_LIST_SHEET_NAME + '".'
+        );
+      }
+      return quantity;
+    });
+
+    let section = sections.length ? sections[sections.length - 1] : null;
+    if (!section || section.name !== currentSection) {
+      section = { name: currentSection, items: [] };
+      sections.push(section);
+    }
+    section.items.push({ id: id, name: name, quantities: quantities });
+  }
+  if (sections.length === 0 || sections.every(function(section) {
+    return section.items.length === 0;
+  })) {
+    throw new Error('No inventory items were found below the room-type headings.');
+  }
+
+  return { roomTypes: roomTypes, sections: sections };
 }
 
 function getRoomQrCodes(roomNumberValue) {
