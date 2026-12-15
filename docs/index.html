@@ -75,31 +75,6 @@
 
       .notice[hidden] { display: none; }
 
-      body.app-ready {
-        padding: 0;
-        overflow: hidden;
-      }
-
-      body.app-ready main {
-        display: block;
-        width: 100%;
-        height: 100vh;
-        height: 100dvh;
-        min-height: 0;
-        margin: 0;
-      }
-
-      body.app-ready header { display: none; }
-
-      body.app-ready .open-link {
-        position: fixed;
-        right: 12px;
-        bottom: 12px;
-        z-index: 1;
-        width: auto;
-        box-shadow: 0 2px 10px #193c2540;
-      }
-
       iframe {
         display: block;
         width: 100%;
@@ -108,13 +83,6 @@
         border: 1px solid #dce5de;
         border-radius: 12px;
         background: #fff;
-      }
-
-      body.app-ready iframe {
-        height: 100%;
-        min-height: 0;
-        border: 0;
-        border-radius: 0;
       }
 
       @media (max-width: 600px) {
@@ -140,14 +108,14 @@
 
       <div class="notice" id="setup-notice" role="status">
         Set <code>APP_URL</code> in this page to your deployed Google Apps Script web app URL
-        (the URL ending in <code>/exec</code> or <code>/dev</code>), then publish the GitHub Pages site.
+        (the URL ending in <code>/exec</code>), then publish the GitHub Pages site.
       </div>
 
       <iframe id="inventory-app" title="Google Apps Script room inventory form"></iframe>
     </main>
 
     <script>
-      const APP_URL = 'https://script.google.com/macros/s/AKfycbxNYjWTHSe-IPOAtedpmCmRVvXNsH8U8nYtFA2yWF3w/dev';
+      const APP_URL = 'https://script.google.com/macros/s/AKfycbwHPr3iPfsIdtylaQxCLpM5A9eaV33tF-qn9sJs-LEDmsr-L5AC1gmesNrn-Wn3FFBA3w/exec';
       const appFrame = document.getElementById('inventory-app');
       const openAppLink = document.getElementById('open-app');
       const setupNotice = document.getElementById('setup-notice');
@@ -155,17 +123,16 @@
       try {
         const appUrl = new URL(APP_URL);
         if (appUrl.protocol !== 'https:' || appUrl.hostname !== 'script.google.com'
-            || !/\/(exec|dev)\/?$/.test(appUrl.pathname)) {
-          throw new Error('Use the Google Apps Script URL ending in /exec or /dev.');
+            || !/\/exec\/?$/.test(appUrl.pathname)) {
+          throw new Error('Use the deployed Google Apps Script URL ending in /exec.');
         }
 
         appFrame.src = appUrl.toString();
         openAppLink.href = appUrl.toString();
         openAppLink.style.display = 'inline-flex';
         setupNotice.hidden = true;
-        document.body.classList.add('app-ready');
       } catch (error) {
-        setupNotice.textContent = error.message || 'Set APP_URL to the Google Apps Script URL ending in /exec or /dev.';
+        setupNotice.textContent = error.message || 'Set APP_URL to the deployed Google Apps Script URL ending in /exec.';
       }
     </script>
   </body>
