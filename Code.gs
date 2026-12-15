@@ -1,5 +1,6 @@
 const INVENTORY_SHEET_NAME = 'Room Inventory';
 const INVENTORY_LIST_SHEET_NAME = 'Inventory List';
+const ROOM_LIST_SHEET_NAME = 'Room List';
 const PHOTO_FOLDER_NAME = 'Hotel Room Asset Photos';
 const MAX_ASSETS = 1000;
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
@@ -39,7 +40,11 @@ function submitInventory(payload) {
   }
 
   const roomNumber = cleanText(payload.roomNumber, 40, 'Room number');
-  const roomType = cleanText(payload.roomType, 80, 'Room type');
+  const submittedRoomType = cleanText(payload.roomType, 80, 'Room type');
+  const roomType = getRoomTypeForNumber(roomNumber);
+  if (roomType.toLowerCase() !== submittedRoomType.toLowerCase()) {
+    throw new Error('The room type has changed in the Room List sheet. Reload the form and try again.');
+  }
   const assets = payload.assets;
 
   if (!Array.isArray(assets) || assets.length < 1 || assets.length > MAX_ASSETS) {
@@ -220,6 +225,91 @@ function getInventoryChecklist() {
   }
 
   return { roomTypes: roomTypes, sections: sections };
+}
+
+function getRoomList() {
+  const sheet = getInventorySpreadsheet().getSheetByName(ROOM_LIST_SHEET_NAME);
+  if (!sheet) {
+    throw new Error(
+      'The required "' + ROOM_LIST_SHEET_NAME + '" sheet was not found in the connected spreadsheet.'
+    );
+  }
+
+  const rows = sheet.getDataRange().getDisplayValues();
+  function normalizeHeader(value) {
+    return String(value || '').trim().toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+  }
+  function isRoomNumberHeader(value) {
+    return ['ROOM NUMBER', 'ROOM NO', 'ROOM NUM', 'ROOM'].indexOf(normalizeHeader(value)) >= 0;
+  }
+  function isRoomTypeHeader(value) {
+    return ['ROOM TYPE', 'ROOM CATEGORY', 'TYPE OF ROOM'].indexOf(normalizeHeader(value)) >= 0;
+  }
+
+  let headerRowIndex = -1;
+  let roomNumberColumn = -1;
+  let roomTypeColumn = -1;
+  for (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {
+    const row = rows[rowIndex];
+    const numberIndex = row.findIndex(isRoomNumberHeader);
+    const typeIndex = row.findIndex(isRoomTypeHeader);
+    if (numberIndex >= 0 && typeIndex >= 0 && numberIndex !== typeIndex) {
+      headerRowIndex = rowIndex;
+      roomNumberColumn = numberIndex;
+      roomTypeColumn = typeIndex;
+      break;
+    }
+  }
+  if (headerRowIndex < 0) {
+    throw new Error(
+      'The "' + ROOM_LIST_SHEET_NAME
+        + '" sheet must have Room Number and Room Type columns.'
+    );
+  }
+
+  const rooms = [];
+  const roomTypesByNumber = new Map();
+  for (let rowIndex = headerRowIndex + 1; rowIndex < rows.length; rowIndex += 1) {
+    const roomNumber = String(rows[rowIndex][roomNumberColumn] || '').trim();
+    if (!roomNumber) continue;
+
+    const roomType = String(rows[rowIndex][roomTypeColumn] || '').trim();
+    if (!roomType) {
+      throw new Error(
+        'Room number "' + roomNumber + '" has no room type on row '
+          + (rowIndex + 1) + ' of "' + ROOM_LIST_SHEET_NAME + '".'
+      );
+    }
+
+    const key = roomNumber.toLowerCase();
+    const existingRoomType = roomTypesByNumber.get(key);
+    if (existingRoomType && existingRoomType.toLowerCase() !== roomType.toLowerCase()) {
+      throw new Error(
+        'Room number "' + roomNumber + '" has conflicting room types in "'
+          + ROOM_LIST_SHEET_NAME + '".'
+      );
+    }
+    if (!existingRoomType) {
+      roomTypesByNumber.set(key, roomType);
+      rooms.push({ roomNumber: roomNumber, roomType: roomType });
+    }
+  }
+  if (rooms.length === 0) {
+    throw new Error('No room numbers were found in "' + ROOM_LIST_SHEET_NAME + '".');
+  }
+
+  return rooms;
+}
+
+function getRoomTypeForNumber(roomNumber) {
+  const normalizedRoomNumber = String(roomNumber || '').trim().toLowerCase();
+  const room = getRoomList().find(function(entry) {
+    return entry.roomNumber.toLowerCase() === normalizedRoomNumber;
+  });
+  if (!room) {
+    throw new Error('Room number "' + roomNumber + '" was not found in "' + ROOM_LIST_SHEET_NAME + '".');
+  }
+  return room.roomType;
 }
 
 function getRoomQrCodes(roomNumberValue) {

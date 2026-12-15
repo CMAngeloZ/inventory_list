@@ -80,6 +80,17 @@
         border-bottom: 1px solid #e9eeea;
       }
 
+      .room-type-value {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 10px 12px;
+        border: 1px solid #dce5de;
+        border-radius: 9px;
+        background: #f7faf7;
+        color: #17231f;
+      }
+
       label {
         display: block;
         margin-bottom: 7px;
@@ -100,6 +111,13 @@
         outline: none;
       }
 
+      .asset-card input[type="text"]:disabled {
+        background: #f7faf7;
+        color: #17231f;
+        opacity: 1;
+        cursor: default;
+      }
+
       textarea { resize: vertical; }
 
       input[type="text"]:focus, input[type="number"]:focus, select:focus, textarea:focus, input[type="file"]:focus-visible, button:focus-visible {
@@ -108,6 +126,11 @@
       }
 
       .asset-header { margin-top: 25px; }
+
+      .category-field {
+        width: min(100%, 360px);
+        margin-bottom: 16px;
+      }
 
       .asset-list {
         display: grid;
@@ -365,7 +388,7 @@
     <main>
       <p class="eyebrow">Property operations</p>
       <h1>Room asset inventory</h1>
-      <p class="intro">Use the room checklist to enter actual quantities and record each physical item separately.</p>
+      <p class="intro">Enter the room number to identify its room type, then record each physical item separately.</p>
 
       <form class="panel" id="inventory-form">
         <section class="room-fields" aria-label="Room details">
@@ -374,10 +397,8 @@
             <input id="room-number" name="roomNumber" type="text" maxlength="40" placeholder="e.g. 204" required>
           </div>
           <div>
-            <label for="room-type">Room type</label>
-            <select id="room-type" name="roomType" required>
-              <option value="" disabled selected>Select room type</option>
-            </select>
+            <label for="room-type">Room type (from Room List)</label>
+            <output class="room-type-value" id="room-type" aria-live="polite" data-room-type="">Enter a room number</output>
           </div>
         </section>
         <div class="actions print-actions">
@@ -388,9 +409,15 @@
           <div class="section-heading">
             <div>
               <h2 id="assets-title">Room assets</h2>
-              <p class="section-note">Only items with a positive expected quantity for this room type are shown. Adjust actual quantity; each unit gets its own entry and picture.</p>
+              <p class="section-note">Choose a category and save it separately. Only items with a positive expected quantity for this room type are shown.</p>
             </div>
             <p class="slot-count" id="slot-count" aria-live="polite"></p>
+          </div>
+          <div class="category-field">
+            <label for="category-select">Inventory category</label>
+            <select id="category-select" name="category" required disabled>
+              <option value="">Enter a valid room number first</option>
+            </select>
           </div>
           <div class="asset-list" id="asset-list"></div>
         </section>
@@ -401,7 +428,7 @@
         <p class="draft-status" id="draft-status" role="status" aria-live="polite"></p>
       </form>
 
-      <p class="footer-note">Pictures are uploaded without resizing or recompression. Each picture must be 3 MB or smaller, with a 120 MB total per submission. They are saved in Google Drive; their links are recorded in the sheet. An unfinished form is automatically saved in this browser for recovery on this device.</p>
+      <p class="footer-note">Pictures are uploaded without resizing or recompression. Each picture must be 3 MB or smaller, with a 120 MB total for the selected category. They are saved in Google Drive; their links are recorded in the sheet. Unfinished entries are automatically saved in this browser for recovery on this device.</p>
     </main>
 
     <script>
@@ -410,8 +437,12 @@
       const MAX_SUBMITTED_ASSETS = 1000;
       let roomTypes = [];
       let inventorySections = [];
+      let roomTypesByRoomNumber = new Map();
+      let roomLookupTimer;
       const assetList = document.getElementById('asset-list');
-      const roomTypeSelect = document.getElementById('room-type');
+      const categorySelect = document.getElementById('category-select');
+      const roomNumberInput = document.getElementById('room-number');
+      const roomTypeDisplay = document.getElementById('room-type');
       const submitButton = document.getElementById('submit-button');
       const printQrButton = document.getElementById('print-room-qrs');
       const formMessage = document.getElementById('form-message');
@@ -430,7 +461,7 @@
       function updateSlotCount() {
         document.getElementById('slot-count').textContent = slotCount
           ? slotCount + ' checklist items'
-          : 'Select a room type';
+          : 'Enter a valid room number';
       }
 
       function addAssetSlot(item, expectedQuantity, savedAsset) {
@@ -452,6 +483,7 @@
         nameInput.type = 'text';
         nameInput.value = item.name;
         nameInput.readOnly = true;
+        nameInput.disabled = true;
         nameField.append(nameLabel, nameInput);
         const expected = document.createElement('p');
         expected.className = 'expected-quantity';
@@ -608,12 +640,13 @@
             }
           }
           photoControllers.set(card, setSelectedPhoto);
-          photoInput.addEventListener('change', function() {
-            const file = photoInput.files[0];
+          function handlePhotoSelection(event) {
+            const file = event.currentTarget.files[0];
             setSelectedPhoto(file);
             saveDraftPhoto(card, file);
             scheduleDraftSave();
-          });
+          }
+          photoInput.addEventListener('change', handlePhotoSelection);
           chooseButton.addEventListener('click', function() {
             photoInput.click();
           });
@@ -672,7 +705,7 @@
           return Array.from(checklistState.values());
       }
 
-      function renderChecklist(roomType, savedAssets) {
+      function renderChecklist(roomType, savedAssets, savedCategory) {
         if (savedAssets) {
           checklistState = new Map(savedAssets.map(function(asset) {
             const units = Array.isArray(asset.units)
@@ -686,8 +719,8 @@
             }];
           }));
         }
-        const previousAssets = captureChecklistState();
-        const stateById = new Map(previousAssets.map(function(asset) {
+        captureChecklistState();
+        const stateById = new Map(Array.from(checklistState.values()).map(function(asset) {
           return [Number(asset.id), asset];
         }));
         assetList.querySelectorAll('.asset-photo').forEach(function(preview) {
@@ -697,11 +730,40 @@
         slotCount = 0;
         const roomIndex = roomTypes.indexOf(roomType);
         if (roomIndex < 0) {
+          categorySelect.replaceChildren();
+          const option = document.createElement('option');
+          option.value = '';
+          option.textContent = 'Enter a valid room number first';
+          categorySelect.appendChild(option);
+          categorySelect.disabled = true;
           updateSlotCount();
           return;
         }
 
+        const preferredCategory = savedCategory || categorySelect.value;
+        const availableSections = inventorySections.filter(function(section) {
+          return section.items.some(function(item) {
+            return Number(item.quantities[roomIndex]) > 0;
+          });
+        });
+        categorySelect.replaceChildren();
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = 'Select a category';
+        categorySelect.appendChild(placeholder);
+        availableSections.forEach(function(section) {
+          const option = document.createElement('option');
+          option.value = section.name;
+          option.textContent = section.name;
+          categorySelect.appendChild(option);
+        });
+        categorySelect.disabled = availableSections.length === 0;
+        categorySelect.value = availableSections.some(function(section) {
+          return section.name === preferredCategory;
+        }) ? preferredCategory : (availableSections.length ? availableSections[0].name : '');
+
         inventorySections.forEach(function(section) {
+          if (section.name !== categorySelect.value) return;
           const visibleItems = section.items.filter(function(item) {
             return Number(item.quantities[roomIndex]) > 0;
           });
@@ -722,6 +784,39 @@
           });
         });
         updateSlotCount();
+      }
+
+      function normalizeRoomNumber(value) {
+        return String(value || '').trim().toLowerCase();
+      }
+
+      function resolveRoomType(roomNumber) {
+        const roomType = roomTypesByRoomNumber.get(normalizeRoomNumber(roomNumber));
+        if (!roomType) return '';
+        return roomTypes.find(function(catalogRoomType) {
+          return catalogRoomType.toLowerCase() === roomType.toLowerCase();
+        }) || '';
+      }
+
+      function updateRoomTypeFromNumber() {
+        window.clearTimeout(roomLookupTimer);
+        roomLookupTimer = null;
+        const roomNumber = roomNumberInput.value.trim();
+        const roomType = resolveRoomType(roomNumber);
+        roomTypeDisplay.dataset.roomType = roomType;
+        roomTypeDisplay.textContent = roomType || (roomNumber ? 'Room number not found' : 'Enter a room number');
+        renderChecklist(roomType);
+
+        if (roomNumber && !roomType) {
+          const listedRoom = roomTypesByRoomNumber.has(normalizeRoomNumber(roomNumber));
+          showMessage(listedRoom
+            ? 'The room type for room ' + roomNumber + ' is not in the Inventory List checklist.'
+            : 'Room number ' + roomNumber + ' was not found in the Room List sheet.', 'error');
+        } else {
+          formMessage.className = 'form-message';
+        }
+        scheduleDraftSave();
+        return roomType;
       }
 
       function showMessage(message, type) {
@@ -746,13 +841,6 @@
               }
               roomTypes = catalog.roomTypes;
               inventorySections = catalog.sections;
-              while (roomTypeSelect.options.length > 1) roomTypeSelect.remove(1);
-              roomTypes.forEach(function(roomType) {
-                const option = document.createElement('option');
-                option.value = roomType;
-                option.textContent = roomType;
-                roomTypeSelect.appendChild(option);
-              });
               resolve(true);
             })
             .withFailureHandler(function(error) {
@@ -761,6 +849,28 @@
                 : 'Could not load the checklist from the Inventory List sheet.'));
             })
             .getInventoryChecklist();
+        });
+      }
+
+      function loadRoomList() {
+        return new Promise(function(resolve, reject) {
+          google.script.run
+            .withSuccessHandler(function(rooms) {
+              if (!Array.isArray(rooms) || rooms.length === 0) {
+                reject(new Error('The Room List sheet does not contain any room numbers.'));
+                return;
+              }
+              roomTypesByRoomNumber = new Map(rooms.map(function(room) {
+                return [normalizeRoomNumber(room.roomNumber), room.roomType];
+              }));
+              resolve(true);
+            })
+            .withFailureHandler(function(error) {
+              reject(new Error(error && error.message
+                ? error.message
+                : 'Could not load rooms from the Room List sheet.'));
+            })
+            .getRoomList();
         });
       }
 
@@ -855,7 +965,8 @@
           };
         });
         const roomNumber = document.getElementById('room-number').value;
-        const roomType = document.getElementById('room-type').value;
+        const roomType = roomTypeDisplay.dataset.roomType || '';
+        const category = categorySelect.value;
         const hasContent = Boolean(roomNumber.trim() || roomType
           || states.some(function(asset) {
             return asset.quantityEdited || asset.units.some(function(unit) {
@@ -864,7 +975,7 @@
           }));
         return {
           hasContent: hasContent,
-          data: { roomNumber: roomNumber, roomType: roomType, assets: assets }
+          data: { roomNumber: roomNumber, roomType: roomType, category: category, assets: assets }
         };
       }
 
@@ -927,9 +1038,13 @@
         const saved = await readDraftValue('draft', 'current');
         if (!saved) return false;
         const photos = await readSavedPhotos();
-        document.getElementById('room-number').value = saved.roomNumber || '';
-        document.getElementById('room-type').value = saved.roomType || '';
-        renderChecklist(saved.roomType, saved.assets || []);
+        roomNumberInput.value = saved.roomNumber || '';
+        const roomType = resolveRoomType(saved.roomNumber);
+        roomTypeDisplay.dataset.roomType = roomType;
+        roomTypeDisplay.textContent = roomType || (saved.roomNumber
+          ? 'Room number not found'
+          : 'Enter a room number');
+        renderChecklist(roomType, saved.assets || [], saved.category || '');
         photos.forEach(function(photo) {
           const itemId = Number(photo.itemId == null ? photo.index : photo.itemId);
           const unitNumber = Number(photo.unitNumber || 1);
@@ -965,17 +1080,9 @@
         return true;
       }
 
-      async function clearSavedDraft() {
-        if (!draftDb) return;
-        await writeDraft(['draft', 'photos'], function(transaction) {
-          transaction.objectStore('draft').clear();
-          transaction.objectStore('photos').clear();
-        });
-      }
-
       submitButton.disabled = true;
-      showMessage('Loading room checklist…', 'info');
-      const catalogReady = loadInventoryChecklist().then(function() {
+      showMessage('Loading room list and inventory checklist…', 'info');
+      const catalogReady = Promise.all([loadInventoryChecklist(), loadRoomList()]).then(function() {
         submitButton.disabled = false;
         formMessage.className = 'form-message';
         return true;
@@ -1000,9 +1107,16 @@
         }
       });
 
-      document.getElementById('room-number').addEventListener('input', scheduleDraftSave);
-      document.getElementById('room-type').addEventListener('change', function() {
-        renderChecklist(document.getElementById('room-type').value);
+      roomNumberInput.addEventListener('input', function() {
+        roomTypeDisplay.dataset.roomType = '';
+        roomTypeDisplay.textContent = 'Checking room number…';
+        window.clearTimeout(roomLookupTimer);
+        roomLookupTimer = window.setTimeout(updateRoomTypeFromNumber, 350);
+        scheduleDraftSave();
+      });
+      roomNumberInput.addEventListener('change', updateRoomTypeFromNumber);
+      categorySelect.addEventListener('change', function() {
+        renderChecklist(roomTypeDisplay.dataset.roomType);
         scheduleDraftSave();
       });
 
@@ -1099,13 +1213,18 @@
         event.preventDefault();
         formMessage.className = 'form-message';
 
-        const roomNumber = document.getElementById('room-number').value.trim();
-        const roomType = document.getElementById('room-type').value.trim();
+        const roomNumber = roomNumberInput.value.trim();
+        const roomType = updateRoomTypeFromNumber();
         if (!roomNumber || !roomType) {
-          showMessage('Enter both a room number and room type.', 'error');
+          showMessage('Enter a room number listed in the Room List sheet.', 'error');
+          return;
+        }
+        if (!categorySelect.value) {
+          showMessage('Choose an inventory category before saving.', 'error');
           return;
         }
 
+        const categoryName = categorySelect.value;
         const assetCards = Array.from(assetList.querySelectorAll('.asset-card'));
         const entries = [];
         let totalBytes = 0;
@@ -1183,28 +1302,39 @@
 
         google.script.run
           .withSuccessHandler(async function(result) {
-            document.getElementById('inventory-form').reset();
-            assetList.querySelectorAll('.asset-photo').forEach(function(preview) {
-              if (preview.src.indexOf('blob:') === 0) URL.revokeObjectURL(preview.src);
+            captureChecklistState();
+            assetCards.forEach(function(assetCard) {
+              const itemId = Number(assetCard.dataset.assetIndex);
+              assetCard.querySelectorAll('.unit-card').forEach(function(unitCard) {
+                const clearPhoto = photoControllers.get(unitCard);
+                if (clearPhoto) clearPhoto(null);
+                saveDraftPhoto(unitCard, null);
+              });
+              const quantityInput = assetCard.querySelector('.quantity-input');
+              quantityInput.value = '0';
+              quantityInput.dataset.lastValid = '0';
+              quantityInput.dataset.quantityEdited = 'true';
+              quantityInput.dataset.lastEdited = 'true';
+              assetCard.querySelector('.unit-list').replaceChildren();
+              checklistState.set(itemId, {
+                id: itemId,
+                quantity: '0',
+                quantityEdited: true,
+                units: []
+              });
             });
-            assetList.replaceChildren();
-            slotCount = 0;
-            checklistState = new Map();
-            renderChecklist('');
+            renderChecklist(roomType);
             submitButton.disabled = false;
             submitButton.textContent = 'Save inventory';
             window.clearTimeout(draftSaveTimer);
             await saveDraftMetadata();
             await draftSaveQueue;
-            try {
-              await clearSavedDraft();
-              draftStorageError = false;
-              setDraftStatus('Submitted inventory; the local recovery draft was cleared.', false);
-            } catch (error) {
-              console.error(error);
-              setDraftStatus('Inventory was submitted, but the local recovery draft could not be cleared.', true);
-            }
-            showMessage('Saved ' + result.saved + ' asset' + (result.saved === 1 ? '' : 's') + ' for room ' + roomNumber + '.', 'success');
+            showMessage(
+              'Saved ' + result.saved + ' asset' + (result.saved === 1 ? '' : 's')
+                + ' from ' + categoryName + ' for room ' + roomNumber
+                + '. Choose another category to continue.',
+              'success'
+            );
           })
           .withFailureHandler(function(error) {
             showMessage(error && error.message ? error.message : 'Could not save the inventory. Please try again.', 'error');
