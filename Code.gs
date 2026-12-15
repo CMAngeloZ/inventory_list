@@ -18,7 +18,8 @@ const QR_EC_CODEWORDS_PER_BLOCK = 16;
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('Hotel Room Inventory');
+    .setTitle('Hotel Room Inventory')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
 function setup() {

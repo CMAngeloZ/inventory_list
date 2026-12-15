@@ -13,15 +13,7 @@ This is a Google Apps Script web app. It records room number, room type, asset n
 
 ## Publish a GitHub Pages link
 
-The `docs/index.html` page embeds the Apps Script web app. Set `APP_URL` to the URL from **Deploy → Manage deployments** (ending in `/exec`) for normal use. Set the web app to execute as **Me** to avoid asking each user for Drive authorization. A test deployment URL ending in `/dev` is available only to users who can edit the Apps Script project and is intended for testing. In the Apps Script project's [`doGet()`](./Code.gs), enable framing:
-
-```javascript
-return HtmlService.createHtmlOutputFromFile('Index')
-  .setTitle('Hotel Room Inventory')
-  .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
-```
-
-Save and deploy a new Apps Script version. In the GitHub repository, open **Settings → Pages**, choose the deployment branch and the `/docs` folder, and save. GitHub Pages will show the URL to the wrapper page. If the embedded form does not load because of browser sign-in restrictions, use its **Open form in a new tab** button.
+The `docs/index.html` page embeds the Apps Script web app. Set `APP_URL` to the URL from **Deploy → Manage deployments** (ending in `/exec`) for normal use. Set the web app to execute as **Me** to avoid asking each user for Drive authorization. A test deployment URL ending in `/dev` is available only to users who can edit the Apps Script project and is intended for testing. The project's [`doGet()`](./Code.gs) enables framing; copy the updated `Code.gs` to Apps Script, save, and deploy a new version. In the GitHub repository, open **Settings → Pages**, choose the deployment branch and the `/docs` folder, and save. GitHub Pages will show the URL to the wrapper page. If the embedded form does not load because of browser sign-in restrictions, use its **Open form in a new tab** button.
 
 `ALLOWALL` lets other sites frame the Apps Script page. Keep the web app's audience/access setting restricted to the intended users; anyone who can access the deployed app may be able to submit inventory.
 
