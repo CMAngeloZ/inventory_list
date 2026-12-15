@@ -7,13 +7,13 @@ This is a Google Apps Script web app. It records room number, room type, asset n
 1. Create or open the Google Sheet that will hold the inventory. Include the `Inventory List` and `Room List` source tabs in the same spreadsheet. The room list must contain `Room Number` and `Room Type` columns, with one room per row.
 2. In the sheet, select **Extensions → Apps Script**.
 3. Replace the contents of `Code.gs` in the Apps Script editor with this project's `Code.gs`. Add an HTML file named `Index` and paste in this project's `Index.html`.
-4. Save the project. In the Apps Script editor, select the `setup` function and run it once. Authorize spreadsheet and Drive access; this connects the app to the sheet you opened the script from and creates its photo folder.
-5. In **Deploy → New deployment**, select **Web app**. Choose who the app executes as and who can access it, then deploy.
-6. Open the deployed web app URL and authorize Drive access when prompted.
+4. Save the project. In the Apps Script editor, select the `setup` function and run it once as the account that owns the app. Authorize spreadsheet and Drive access; this connects the app to the sheet you opened the script from and creates its photo folder.
+5. In **Deploy → New deployment**, select **Web app**. Set **Execute as** to **Me** (the script owner), choose who can access the app, and deploy. This makes uploads use the owner's Drive authorization rather than asking each inventory user to grant Drive access.
+6. Use the deployed web app URL. Users may need to sign in or be included in the access audience, but they should not need to grant the app Drive access.
 
 ## Publish a GitHub Pages link
 
-The `docs/index.html` page embeds the Apps Script web app. Set `APP_URL` to the URL from **Deploy → Manage deployments** (ending in `/exec`) for normal use, or a test deployment URL ending in `/dev` while testing. A `/dev` URL is only accessible to users who can edit the Apps Script project. In the Apps Script project's [`doGet()`](./Code.gs), enable framing:
+The `docs/index.html` page embeds the Apps Script web app. Set `APP_URL` to the URL from **Deploy → Manage deployments** (ending in `/exec`) for normal use. Set the web app to execute as **Me** to avoid asking each user for Drive authorization. A test deployment URL ending in `/dev` is available only to users who can edit the Apps Script project and is intended for testing. In the Apps Script project's [`doGet()`](./Code.gs), enable framing:
 
 ```javascript
 return HtmlService.createHtmlOutputFromFile('Index')
