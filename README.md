@@ -13,7 +13,7 @@ This is a Google Apps Script web app. It records room number, room type, asset n
 
 ## Publish a GitHub Pages link
 
-The `docs/index.html` page embeds the deployed Apps Script web app. Replace its `APP_URL` placeholder with the web app URL from **Deploy → Manage deployments** (the URL ending in `/exec`). In the Apps Script project's [`doGet()`](./Code.gs), enable framing:
+The `docs/index.html` page embeds the Apps Script web app. Set `APP_URL` to the URL from **Deploy → Manage deployments** (ending in `/exec`) for normal use, or a test deployment URL ending in `/dev` while testing. A `/dev` URL is only accessible to users who can edit the Apps Script project. In the Apps Script project's [`doGet()`](./Code.gs), enable framing:
 
 ```javascript
 return HtmlService.createHtmlOutputFromFile('Index')

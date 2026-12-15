@@ -140,7 +140,7 @@
 
       <div class="notice" id="setup-notice" role="status">
         Set <code>APP_URL</code> in this page to your deployed Google Apps Script web app URL
-        (the URL ending in <code>/exec</code>), then publish the GitHub Pages site.
+        (the URL ending in <code>/exec</code> or <code>/dev</code>), then publish the GitHub Pages site.
       </div>
 
       <iframe id="inventory-app" title="Google Apps Script room inventory form"></iframe>
@@ -155,8 +155,8 @@
       try {
         const appUrl = new URL(APP_URL);
         if (appUrl.protocol !== 'https:' || appUrl.hostname !== 'script.google.com'
-            || !/\/exec\/?$/.test(appUrl.pathname)) {
-          throw new Error('Use the deployed Google Apps Script URL ending in /exec.');
+            || !/\/(exec|dev)\/?$/.test(appUrl.pathname)) {
+          throw new Error('Use the Google Apps Script URL ending in /exec or /dev.');
         }
 
         appFrame.src = appUrl.toString();
@@ -165,7 +165,7 @@
         setupNotice.hidden = true;
         document.body.classList.add('app-ready');
       } catch (error) {
-        setupNotice.textContent = error.message || 'Set APP_URL to the deployed Google Apps Script URL ending in /exec.';
+        setupNotice.textContent = error.message || 'Set APP_URL to the Google Apps Script URL ending in /exec or /dev.';
       }
     </script>
   </body>
