@@ -103,8 +103,8 @@ function submitInventory(payload) {
     ));
 
     return [
-      new Date(), roomNumber, roomType, asset.name, asset.description,
-      photoFile.getUrl(), barcodeId, qrCodeFile.getUrl(), asset.quantity
+      new Date(), roomNumber, roomType, asset.name, asset.quantity, asset.description,
+      photoFile.getUrl(), barcodeId, qrCodeFile.getUrl()
     ];
   });
 
@@ -352,9 +352,14 @@ function ensureInventoryHeaders(sheet) {
     sheet.appendRow(INVENTORY_HEADERS);
     return;
   }
-  const headers = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), 7)).getValues()[0];
-  if (headers[4] !== 'Description') {
-    sheet.insertColumnAfter(4);
+  const headers = sheet.getRange(
+    1,
+    1,
+    1,
+    Math.max(sheet.getLastColumn(), INVENTORY_HEADERS.length)
+  ).getValues()[0];
+  if (headers[5] !== 'Description') {
+    sheet.insertColumnAfter(5);
   }
   sheet.getRange(1, 1, 1, INVENTORY_HEADERS.length).setValues([INVENTORY_HEADERS]);
 }
