@@ -193,6 +193,12 @@
         background: #fff;
       }
 
+      .unit-card.photo-missing {
+        border-color: #c62828;
+        box-shadow: 0 0 0 2px #c6282820;
+        background: #fffafa;
+      }
+
       .unit-title {
         grid-column: 1 / -1;
         margin: 0;
@@ -491,6 +497,7 @@
         const card = document.createElement('div');
         card.className = 'asset-card';
         card.dataset.assetIndex = String(item.id);
+        card.dataset.expectedQuantity = String(expectedQuantity || 0);
 
         const number = document.createElement('span');
         number.className = 'asset-number';
@@ -588,7 +595,7 @@
 
       function addUnitSlot(item, unitNumber, savedUnit) {
           const card = document.createElement('div');
-          card.className = 'unit-card';
+          card.className = 'unit-card photo-missing';
           card.dataset.assetIndex = String(item.id);
           card.dataset.unitNumber = String(unitNumber);
           card.dataset.photoKey = item.id + ':' + unitNumber;
@@ -645,6 +652,7 @@
           photoPreview.append(preview, removePhotoButton);
           function setSelectedPhoto(file) {
             photoInput.value = '';
+            card.classList.toggle('photo-missing', !file);
             if (preview.src.indexOf('blob:') === 0) URL.revokeObjectURL(preview.src);
             preview.classList.remove('visible');
             preview.removeAttribute('src');
@@ -1162,7 +1170,7 @@
             + '<img class="qr" src="' + qrData + '" alt="QR code for '
             + escapeHtml(item.name) + '">'
             + '<h2>' + escapeHtml(item.name) + '</h2>'
-            + '<p class="asset-id">' + escapeHtml(item.id) + '</p>'
+            + '<p class="asset-description">' + escapeHtml(item.description) + '</p>'
             + '</article>';
         }).join('');
 
@@ -1178,7 +1186,7 @@
           + '.label{break-inside:avoid;page-break-inside:avoid;min-width:0;padding:2mm;border:1px dashed #7b8580;text-align:center}'
           + '.qr{display:block;width:32mm;height:32mm;max-width:100%;margin:0 auto 2mm;object-fit:contain}'
           + '.label h2{margin:0 0 1mm;font-size:10pt;overflow-wrap:anywhere}'
-          + '.asset-id{margin:0;font-size:8pt;overflow-wrap:anywhere}'
+          + '.asset-description{margin:0;font-size:8pt;overflow-wrap:anywhere}'
           + '@media screen{body{padding:24px}.grid{max-width:200mm;margin:auto}}'
           + '@media print{.toolbar button{display:none}.toolbar{margin-bottom:8mm}}'
           + '</style></head><body><header class="toolbar"><h1>Room '
@@ -1334,15 +1342,16 @@
                 saveDraftPhoto(unitCard, null);
               });
               const quantityInput = assetCard.querySelector('.quantity-input');
-              quantityInput.value = '0';
-              quantityInput.dataset.lastValid = '0';
-              quantityInput.dataset.quantityEdited = 'true';
-              quantityInput.dataset.lastEdited = 'true';
+              const expectedQuantity = Number(assetCard.dataset.expectedQuantity) || 0;
+              quantityInput.value = String(expectedQuantity);
+              quantityInput.dataset.lastValid = String(expectedQuantity);
+              quantityInput.dataset.quantityEdited = 'false';
+              quantityInput.dataset.lastEdited = 'false';
               assetCard.querySelector('.unit-list').replaceChildren();
               checklistState.set(itemId, {
                 id: itemId,
-                quantity: '0',
-                quantityEdited: true,
+                quantity: String(expectedQuantity),
+                quantityEdited: false,
                 units: []
               });
             });

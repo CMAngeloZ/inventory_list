@@ -324,11 +324,12 @@ function getRoomQrCodes(roomNumberValue) {
   const headers = rows[0].map(String);
   const roomColumn = headers.indexOf('Room number');
   const nameColumn = headers.indexOf('Asset name');
+  const descriptionColumn = headers.indexOf('Description');
   const qrIdColumn = headers.indexOf('QR Code ID');
-  if ([roomColumn, nameColumn, qrIdColumn].some(function(column) {
+  if ([roomColumn, nameColumn, descriptionColumn, qrIdColumn].some(function(column) {
     return column < 0;
   })) {
-    throw new Error('The inventory sheet is missing a required QR code column.');
+    throw new Error('The inventory sheet is missing a required description or QR code column.');
   }
 
   const items = [];
@@ -339,6 +340,7 @@ function getRoomQrCodes(roomNumberValue) {
     if (!id) continue;
     items.push({
       name: String(row[nameColumn] || ''),
+      description: String(row[descriptionColumn] || ''),
       id: id,
       svg: createQrCodeSvg(id)
     });
@@ -358,7 +360,10 @@ function ensureInventoryHeaders(sheet) {
     1,
     Math.max(sheet.getLastColumn(), INVENTORY_HEADERS.length)
   ).getValues()[0];
-  if (headers[5] !== 'Description') {
+  const hasDescriptionHeader = headers.some(function(header) {
+    return String(header || '').trim().toUpperCase() === 'DESCRIPTION';
+  });
+  if (!hasDescriptionHeader) {
     sheet.insertColumnAfter(5);
   }
   sheet.getRange(1, 1, 1, INVENTORY_HEADERS.length).setValues([INVENTORY_HEADERS]);
