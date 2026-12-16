@@ -593,13 +593,17 @@
           return card;
       }
 
-      function addUnitSlot(item, unitNumber, savedUnit) {
+      function getUnitAssetName(name, unitNumber, quantity) {
+        return Number(quantity) === 1 ? name : name + ' ' + unitNumber;
+      }
+
+      function addUnitSlot(item, unitNumber, quantity, savedUnit) {
           const card = document.createElement('div');
           card.className = 'unit-card photo-missing';
           card.dataset.assetIndex = String(item.id);
           card.dataset.unitNumber = String(unitNumber);
           card.dataset.photoKey = item.id + ':' + unitNumber;
-          const unitName = item.name + ' ' + unitNumber;
+          const unitName = getUnitAssetName(item.name, unitNumber, quantity);
 
           const title = document.createElement('h4');
           title.className = 'unit-title';
@@ -704,7 +708,12 @@
             return [Number(unit.unitNumber), unit];
           }));
           for (let unitNumber = 1; unitNumber <= quantity; unitNumber += 1) {
-            unitList.appendChild(addUnitSlot(item, unitNumber, unitsByNumber.get(unitNumber)));
+            unitList.appendChild(addUnitSlot(
+              item,
+              unitNumber,
+              quantity,
+              unitsByNumber.get(unitNumber)
+            ));
           }
       }
 
@@ -1281,7 +1290,7 @@
             for (let unitIndex = 0; unitIndex < unitCards.length; unitIndex += 1) {
               const unitCard = unitCards[unitIndex];
               const unitNumber = Number(unitCard.dataset.unitNumber);
-              const unitName = name + ' ' + unitNumber;
+              const unitName = getUnitAssetName(name, unitNumber, quantity);
               const file = selectedPhotos.get(unitCard);
               if (!file) {
                 showMessage('Add a picture for ' + unitName + '.', 'error');
