@@ -34,7 +34,7 @@
 
       h1 {
         margin: 0;
-        font-size: clamp(40px, 5vw, 42px);
+        font-size: clamp(32px, 7vw, 42px);
         letter-spacing: -.04em;
       }
 
@@ -95,7 +95,7 @@
         display: block;
         margin-bottom: 7px;
         color: #43544b;
-        font-size: 13px;
+        font-size: 14px;
         font-weight: 650;
       }
 
@@ -157,7 +157,7 @@
         border-radius: 11px;
         background: #eaf3ec;
         color: #36734b;
-        font-size: 13px;
+        font-size: 14px;
         font-weight: 750;
       }
 
@@ -203,7 +203,7 @@
         grid-column: 1 / -1;
         margin: 0;
         color: #315940;
-        font-size: 15px;
+        font-size: 16px;
       }
 
       .unit-description { margin: 0; }
@@ -289,7 +289,6 @@
         border: 1px solid transparent;
         border-radius: 9px;
         font: inherit;
-        font-size: 14px;
         font-weight: 700;
         cursor: pointer;
         transition: background .15s ease, transform .15s ease;
@@ -317,7 +316,7 @@
         margin: 18px 0 0;
         padding: 12px 14px;
         border-radius: 9px;
-        font-size: 14px;
+        font-size: 16px;
         line-height: 1.5;
       }
 
@@ -337,18 +336,17 @@
       .footer-note {
         margin: 16px 2px 0;
         color: #78847e;
-        font-size: 12px;
+        font-size: 13px;
         line-height: 1.5;
       }
 
       @media (max-width: 620px), (pointer: coarse) {
-        body { padding: 24px 12px 40px; font-size: 22px; }
+        body { padding: 24px 12px 40px; }
         .eyebrow { font-size: 14px; }
-        h1 { font-size: clamp(40px, 10vw, 50px); }
-        .intro { margin: 14px 0 28px; font-size: 14px; line-height: 1.55; }
-        .panel { padding: 24px 18px; font-size: 14px; border-radius: 18px; }
+        .intro { margin: 14px 0 28px; line-height: 1.55; }
+        .panel { padding: 24px 18px; border-radius: 18px; }
         .room-fields { grid-template-columns: 1fr; gap: 22px; padding-bottom: 28px; }
-        label { margin-bottom: 10px; font-size: 21px; }
+        label { margin-bottom: 10px; }
         .category-field { width: min(100%, 500px); margin-right: auto; margin-left: auto; }
         input[type="text"], input[type="number"], select, textarea {
           display: block;
@@ -365,7 +363,7 @@
         .asset-header { margin-top: 28px; }
         .section-heading { align-items: start; flex-direction: column; gap: 8px; }
         h2 { font-size: 19px; }
-        .section-note, .slot-count { font-size: 14px; line-height: 1.55; }
+        .section-note, .slot-count { font-size: 13px; line-height: 1.55; }
         .asset-list { gap: 18px; }
         .asset-card {
           grid-template-columns: 52px minmax(0, 1fr);
@@ -376,18 +374,18 @@
         .unit-list { grid-column: 2 / -1; }
         .unit-card { grid-template-columns: 1fr; gap: 12px; padding: 16px; }
         .unit-title { font-size: 16px; }
-        .asset-number { width: 38px; height: 38px; font-size: 19px; }
-        .asset-card label { font-size: 18px; }
+        .asset-number { width: 38px; height: 38px; font-size: 14px; }
+        .asset-card label { font-size: 14px; }
         .asset-section-title { font-size: 16px; }
-        .expected-quantity { font-size: 16px; }
-        .asset-card input[type="text"] { min-height: 38px; font-size: 14px; }
-        .asset-card input[type="number"] { font-size: 14px; }
+        .expected-quantity { font-size: 13px; }
+        .asset-card input[type="text"] { min-height: 38px; font-size: 16px; }
+        .asset-card input[type="number"] { font-size: 16px; }
         .asset-card .photo-field { grid-column: 1 / -1; }
         .photo-actions { width: min(85%, 500px); margin: 0 auto; }
         .photo-action-button {
           min-height: 34px;
           padding: 8px 6px;
-          font-size: clamp(14px, 4.5vw, 18px);
+          font-size: 16px;
         }
         .remove-photo-button {
           width: 18px;
@@ -397,7 +395,7 @@
           font-size: 14px;
         }
         .asset-photo { width: 100px; height: 100px; }
-        .photo-size { font-size: 19px; }
+        .photo-size { font-size: 13px; }
         .actions { align-items: stretch; flex-direction: column-reverse; gap: 16px; }
         .actions button {
           align-self: center;
@@ -405,10 +403,10 @@
           min-width: 0;
           min-height: 40px;
           padding: 10px 12px;
-          font-size: 15px;
+          font-size: 16px;
         }
-        .form-message { font-size: 15px; }
-        .draft-status { font-size: 11px; }
+        .form-message { font-size: 16px; }
+        .draft-status { font-size: 13px; }
         .footer-note { font-size: 13px; line-height: 1.6; }
       }
     </style>

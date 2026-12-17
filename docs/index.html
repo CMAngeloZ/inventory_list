@@ -195,7 +195,7 @@
     </main>
 
     <script>
-      const APP_URL = 'https://script.google.com/macros/s/AKfycbxY1zM_Xv78f7Y-GzVeZ3C1K696q2tbL-2ssnoAHgYMcH8OCRUC7CVxOi-mIhKqvO8M_A/exec';
+      const APP_URL = 'https://script.google.com/macros/s/AKfycbz5jC3VOjyYM2d05FXajB19asy0Kvsn_EYU0dehbx5_x3twdS2OPutJv2Qc5UoWzgiX0Q/exec';
       const appFrame = document.getElementById('inventory-app');
       const setupNotice = document.getElementById('setup-notice');
       const appView = document.getElementById('app-view');
@@ -235,15 +235,6 @@
 
         batchButton.addEventListener('click', function() { openForm('batch'); });
         singleButton.addEventListener('click', function() { openForm('single'); });
-
-        window.addEventListener('message', function(event) {
-          if (event.source !== appFrame.contentWindow || !event.data
-              || event.data.type !== 'inventory-form-switch'
-              || event.data.mode !== 'batch') {
-            return;
-          }
-          openForm('batch');
-        });
 
         const requestedMode = new URL(window.location.href).searchParams.get('mode');
         openForm(requestedMode === 'batch' ? 'batch' : 'single');

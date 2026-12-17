@@ -176,18 +176,6 @@
       .form-message.success { background: #eaf5ed; color: #286440; }
       .form-message.info { background: #eef4f7; color: #365466; }
 
-      .navigation {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 14px;
-        margin-top: 20px;
-      }
-
-      .navigation a {
-        color: #286440;
-        font-weight: 650;
-      }
-
       @media (max-width: 540px) {
         body { padding: 22px 12px 36px; }
         .room-fields { grid-template-columns: 1fr; }
@@ -256,9 +244,6 @@
         <p class="footer-note">Each save uploads one picture and creates its inventory row and QR code. Pictures must be JPG, PNG, GIF, or WEBP and no larger than 10 MB.</p>
       </form>
 
-      <nav class="navigation" aria-label="Inventory forms">
-        <a id="open-batch-form" href="<?= appUrl ?>">Open batch inventory form</a>
-      </nav>
     </main>
 
     <script>
@@ -275,7 +260,6 @@
       const photoPreview = document.getElementById('photo-preview');
       const photoSize = document.getElementById('photo-size');
       const formMessage = document.getElementById('form-message');
-      const batchFormLink = document.getElementById('open-batch-form');
       let roomTypes = [];
       let inventorySections = [];
       let roomTypesByRoomNumber = new Map();
@@ -577,16 +561,6 @@
       takePhotoButton.addEventListener('click', function() {
         photoInput.click();
       });
-      batchFormLink.addEventListener('click', function(event) {
-        if (window.parent !== window) {
-          event.preventDefault();
-          window.parent.postMessage({
-            type: 'inventory-form-switch',
-            mode: 'batch'
-          }, '*');
-        }
-      });
-
       document.getElementById('single-form').addEventListener('submit', async function(event) {
         event.preventDefault();
         clearMessage();
