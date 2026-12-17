@@ -44,6 +44,13 @@
         line-height: 1.6;
       }
 
+      .mode-link {
+        display: inline-block;
+        margin-top: 8px;
+        color: #286440;
+        font-weight: 650;
+      }
+
       .panel {
         padding: clamp(20px, 4vw, 32px);
         border: 1px solid #e1e9e3;
@@ -375,13 +382,13 @@
         }
         .unit-list { grid-column: 2 / -1; }
         .unit-card { grid-template-columns: 1fr; gap: 12px; padding: 16px; }
-        .unit-title { font-size: 18px; }
+        .unit-title { font-size: 16px; }
         .asset-number { width: 38px; height: 38px; font-size: 19px; }
-        .asset-card label { font-size: 20px; }
-        .asset-section-title { font-size: 18px; }
-        .expected-quantity { font-size: 18px; }
-        .asset-card input[type="text"] { min-height: 38px; font-size: 16px; }
-        .asset-card input[type="number"] { font-size: 16px; }
+        .asset-card label { font-size: 18px; }
+        .asset-section-title { font-size: 16px; }
+        .expected-quantity { font-size: 16px; }
+        .asset-card input[type="text"] { min-height: 38px; font-size: 14px; }
+        .asset-card input[type="number"] { font-size: 14px; }
         .asset-card .photo-field { grid-column: 1 / -1; }
         .photo-actions { width: min(85%, 500px); margin: 0 auto; }
         .photo-action-button {
@@ -417,7 +424,10 @@
     <main>
       <p class="eyebrow">Property operations</p>
       <h1>Room asset inventory</h1>
-      <p class="intro">Enter the room number to identify its room type, then record each physical item separately.</p>
+      <p class="intro">
+        Enter the room number to identify its room type, then record each physical item separately.<br>
+        <a class="mode-link" href="<?= appUrl ?>?page=single">Use single-photo upload</a>
+      </p>
 
       <form class="panel" id="inventory-form">
         <section class="room-fields" aria-label="Room details">
@@ -457,7 +467,7 @@
         <p class="draft-status" id="draft-status" role="status" aria-live="polite"></p>
       </form>
 
-      <p class="footer-note">Pictures are uploaded without resizing or recompression. Each picture must be 3 MB or smaller, with a 120 MB total for the selected category. They are saved in Google Drive; their links are recorded in the sheet. Unfinished entries are automatically saved in this browser for recovery on this device.</p>
+      <p class="footer-note">Pictures are uploaded without resizing or recompression. The batch form allows up to 3 MB per picture and 120 MB total for the selected category; use the single-photo form for pictures up to 10 MB. Pictures are saved in Google Drive, with their links recorded in the sheet. Unfinished entries are automatically saved in this browser for recovery on this device.</p>
     </main>
 
     <script>

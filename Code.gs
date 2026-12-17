@@ -4,6 +4,7 @@ const ROOM_LIST_SHEET_NAME = 'Room List';
 const PHOTO_FOLDER_NAME = 'Hotel Room Asset Photos';
 const MAX_ASSETS = 1000;
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+const MAX_SINGLE_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_TOTAL_IMAGE_BYTES = 120 * 1024 * 1024;
 const INVENTORY_HEADERS = [
   'Submitted at', 'Room number', 'Room type', 'Asset name', 'Quantity', 'Description',
@@ -16,9 +17,14 @@ const QR_BLOCK_COUNT = 4;
 const QR_BLOCK_DATA_CODEWORDS = 27;
 const QR_EC_CODEWORDS_PER_BLOCK = 16;
 
-function doGet() {
-  return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('Hotel Room Inventory')
+function doGet(e) {
+  const page = e && e.parameter && e.parameter.page === 'single'
+    ? 'single'
+    : 'Index';
+  const template = HtmlService.createTemplateFromFile(page);
+  template.appUrl = ScriptApp.getService().getUrl();
+  return template.evaluate()
+    .setTitle(page === 'single' ? 'Single Photo Inventory' : 'Hotel Room Inventory')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
@@ -36,6 +42,17 @@ function setup() {
 }
 
 function submitInventory(payload) {
+  return submitInventoryPayload_(payload, MAX_IMAGE_BYTES);
+}
+
+function submitSingleInventory(payload) {
+  if (!payload || !Array.isArray(payload.assets) || payload.assets.length !== 1) {
+    throw new Error('The single-photo form must submit exactly one asset at a time.');
+  }
+  return submitInventoryPayload_(payload, MAX_SINGLE_IMAGE_BYTES);
+}
+
+function submitInventoryPayload_(payload, maxImageBytes) {
   if (!payload || typeof payload !== 'object') {
     throw new Error('The inventory form data is missing.');
   }
@@ -73,8 +90,10 @@ function submitInventory(payload) {
     const image = decodeImage(asset.dataUrl);
     totalImageBytes += image.bytes.length;
 
-    if (image.bytes.length > MAX_IMAGE_BYTES) {
-      throw new Error('Each picture must be 3 MB or smaller.');
+    if (image.bytes.length > maxImageBytes) {
+      throw new Error(
+        'Each picture must be ' + (maxImageBytes / (1024 * 1024)) + ' MB or smaller.'
+      );
     }
     if (totalImageBytes > MAX_TOTAL_IMAGE_BYTES) {
       throw new Error('The pictures in one submission must total 120 MB or less.');

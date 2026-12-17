@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #17231f;
+        background: #f1fff1;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        padding: 32px 16px 48px;
+      }
+
+      main {
+        width: min(100%, 720px);
+        margin: 0 auto;
+      }
+
+      .eyebrow {
+        margin: 0 0 8px;
+        color: #557164;
+        font-size: 12px;
+        font-weight: 750;
+        letter-spacing: .13em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(32px, 7vw, 42px);
+        letter-spacing: -.04em;
+      }
+
+      .intro {
+        margin: 10px 0 22px;
+        color: #65736d;
+        line-height: 1.6;
+      }
+
+      .panel {
+        display: grid;
+        gap: 18px;
+        padding: clamp(18px, 4vw, 28px);
+        border: 1px solid #e1e9e3;
+        border-radius: 18px;
+        background: #fff;
+        box-shadow: 0 18px 50px #193c2510;
+      }
+
+      .field { min-width: 0; }
+
+      label {
+        display: block;
+        margin-bottom: 7px;
+        color: #43544b;
+        font-size: 14px;
+        font-weight: 650;
+      }
+
+      input[type="text"], select, textarea {
+        width: 100%;
+        min-height: 46px;
+        padding: 11px 12px;
+        border: 1px solid #dce5de;
+        border-radius: 9px;
+        background: #fff;
+        color: #17231f;
+        font: inherit;
+      }
+
+      textarea {
+        min-height: 90px;
+        resize: vertical;
+      }
+
+      input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible {
+        border-color: #41855b;
+        outline: 3px solid #41855b2a;
+      }
+
+      .room-type-value {
+        display: flex;
+        align-items: center;
+        min-height: 46px;
+        padding: 10px 12px;
+        border: 1px solid #dce5de;
+        border-radius: 9px;
+        background: #f7faf7;
+      }
+
+      .room-fields {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+
+      .photo-actions {
+        display: grid;
+        gap: 10px;
+      }
+
+      .camera-input {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        clip-path: inset(50%);
+      }
+
+      button {
+        min-height: 48px;
+        padding: 12px 16px;
+        border: 0;
+        border-radius: 9px;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      button:disabled {
+        cursor: wait;
+        opacity: .6;
+      }
+
+      .primary {
+        background: #286440;
+        color: #fff;
+      }
+
+      .primary:hover:not(:disabled) { background: #1e5234; }
+
+      .secondary {
+        border: 1px solid #dce5de;
+        background: #f7faf7;
+        color: #286440;
+      }
+
+      .photo-preview {
+        display: none;
+        width: min(100%, 360px);
+        max-height: 360px;
+        margin: 14px auto 0;
+        border: 1px solid #e1e9e3;
+        border-radius: 12px;
+        object-fit: contain;
+      }
+
+      .photo-preview.visible { display: block; }
+
+      .photo-note, .footer-note {
+        margin: 7px 0 0;
+        color: #75817b;
+        font-size: 13px;
+        line-height: 1.5;
+      }
+
+      .form-message {
+        display: none;
+        margin: 0;
+        padding: 12px;
+        border-radius: 9px;
+        line-height: 1.5;
+      }
+
+      .form-message.visible { display: block; }
+      .form-message.error { background: #fff0ef; color: #9c302a; }
+      .form-message.success { background: #eaf5ed; color: #286440; }
+      .form-message.info { background: #eef4f7; color: #365466; }
+
+      .navigation {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        margin-top: 20px;
+      }
+
+      .navigation a {
+        color: #286440;
+        font-weight: 650;
+      }
+
+      @media (max-width: 540px) {
+        body { padding: 22px 12px 36px; }
+        .room-fields { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="eyebrow">Property operations</p>
+      <h1>Single-photo inventory</h1>
+      <p class="intro">Choose a room and asset, take one photo, then save it before moving to the next item.</p>
+
+      <form class="panel" id="single-form">
+        <section class="room-fields" aria-label="Room details">
+          <div class="field">
+            <label for="room-number">Room number</label>
+            <input id="room-number" type="text" maxlength="40" placeholder="e.g. 204" required>
+          </div>
+          <div class="field">
+            <label for="room-type">Room type (from Room List)</label>
+            <output class="room-type-value" id="room-type" aria-live="polite">Enter a room number</output>
+          </div>
+        </section>
+
+        <button class="secondary" id="print-room-qrs" type="button">Print saved QR codes for this room</button>
+
+        <div class="field">
+          <label for="category-select">Inventory category</label>
+          <select id="category-select" disabled>
+            <option value="">Enter a valid room number first</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="asset-select">Asset to photograph</label>
+          <select id="asset-select" disabled>
+            <option value="">Choose a category first</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="description">Description (optional)</label>
+          <textarea id="description" maxlength="500" rows="3" placeholder="Optional details about this item"></textarea>
+        </div>
+
+        <div class="field">
+          <label for="photo-input">Photo</label>
+          <div class="photo-actions">
+            <button class="primary" id="take-photo-button" type="button" disabled>Take photo</button>
+            <input
+              class="camera-input"
+              id="photo-input"
+              type="file"
+              accept="image/jpeg,image/png,image/gif,image/webp"
+              capture="environment"
+              aria-label="Take or choose an asset photo"
+            >
+          </div>
+          <p class="photo-note">On a phone, this requests the rear camera. Your browser may offer a camera or file chooser.</p>
+          <img class="photo-preview" id="photo-preview" alt="Preview of the selected asset photo">
+          <p class="photo-note" id="photo-size" aria-live="polite"></p>
+        </div>
+
+        <button class="primary" id="save-button" type="submit" disabled>Upload this photo</button>
+        <p class="form-message" id="form-message" role="status" aria-live="polite"></p>
+        <p class="footer-note">Each save uploads one picture and creates its inventory row and QR code. Pictures must be JPG, PNG, GIF, or WEBP and no larger than 10 MB.</p>
+      </form>
+
+      <nav class="navigation" aria-label="Inventory forms">
+        <a href="<?= appUrl ?>">Open batch inventory form</a>
+      </nav>
+    </main>
+
+    <script>
+      const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+      const roomNumberInput = document.getElementById('room-number');
+      const roomTypeOutput = document.getElementById('room-type');
+      const categorySelect = document.getElementById('category-select');
+      const assetSelect = document.getElementById('asset-select');
+      const descriptionInput = document.getElementById('description');
+      const photoInput = document.getElementById('photo-input');
+      const takePhotoButton = document.getElementById('take-photo-button');
+      const saveButton = document.getElementById('save-button');
+      const printQrButton = document.getElementById('print-room-qrs');
+      const photoPreview = document.getElementById('photo-preview');
+      const photoSize = document.getElementById('photo-size');
+      const formMessage = document.getElementById('form-message');
+      let roomTypes = [];
+      let inventorySections = [];
+      let roomTypesByRoomNumber = new Map();
+      let availableAssets = [];
+      let selectedPhoto = null;
+      let roomLookupTimer;
+      let dataLoaded = false;
+      let isSubmitting = false;
+
+      function normalizeRoomNumber(value) {
+        return String(value || '').trim().toLowerCase();
+      }
+
+      function showMessage(message, type) {
+        formMessage.textContent = message;
+        formMessage.className = 'form-message visible ' + type;
+      }
+
+      function clearMessage() {
+        formMessage.textContent = '';
+        formMessage.className = 'form-message';
+      }
+
+      function setSelectedPhoto(file) {
+        if (photoPreview.src.indexOf('blob:') === 0) URL.revokeObjectURL(photoPreview.src);
+        photoPreview.removeAttribute('src');
+        photoPreview.classList.remove('visible');
+        photoSize.textContent = '';
+        selectedPhoto = null;
+        photoInput.value = '';
+        if (!file) {
+          updateSaveButton();
+          return;
+        }
+
+        if (!/^image\/(jpeg|png|gif|webp)$/.test(file.type)) {
+          showMessage('Use a JPG, PNG, GIF, or WEBP photo.', 'error');
+          updateSaveButton();
+          return;
+        }
+        if (file.size > MAX_IMAGE_BYTES) {
+          showMessage('The photo must be 10 MB or smaller.', 'error');
+          updateSaveButton();
+          return;
+        }
+
+        selectedPhoto = file;
+        photoPreview.src = URL.createObjectURL(file);
+        photoPreview.classList.add('visible');
+        photoSize.textContent = 'File size: ' + (file.size / (1024 * 1024)).toFixed(2) + ' MB';
+        updateSaveButton();
+        clearMessage();
+      }
+
+      function updateSaveButton() {
+        saveButton.disabled = isSubmitting
+          || !roomTypeOutput.dataset.roomType
+          || !categorySelect.value
+          || assetSelect.value === ''
+          || !selectedPhoto;
+        takePhotoButton.disabled = isSubmitting
+          || !roomTypeOutput.dataset.roomType
+          || !assetSelect.value;
+      }
+
+      function replaceOptions(select, placeholder, options) {
+        select.replaceChildren();
+        const first = document.createElement('option');
+        first.value = '';
+        first.textContent = placeholder;
+        select.appendChild(first);
+        options.forEach(function(optionData) {
+          const option = document.createElement('option');
+          option.value = optionData.value;
+          option.textContent = optionData.label;
+          select.appendChild(option);
+        });
+      }
+
+      function populateAssets() {
+        const roomType = roomTypeOutput.dataset.roomType || '';
+        const roomIndex = roomTypes.indexOf(roomType);
+        const section = inventorySections.find(function(entry) {
+          return entry.name === categorySelect.value;
+        });
+        availableAssets = section
+          ? section.items.filter(function(item) {
+            return Number(item.quantities[roomIndex]) > 0;
+          })
+          : [];
+
+        replaceOptions(
+          assetSelect,
+          availableAssets.length ? 'Select an asset' : 'No assets in this category',
+          availableAssets.map(function(item, index) {
+            return {
+              value: String(index),
+              label: item.name + ' (expected: ' + item.quantities[roomIndex] + ')'
+            };
+          })
+        );
+        assetSelect.disabled = availableAssets.length === 0;
+        setSelectedPhoto(null);
+        descriptionInput.value = '';
+        updateSaveButton();
+      }
+
+      function populateCategories() {
+        const roomType = roomTypeOutput.dataset.roomType || '';
+        const roomIndex = roomTypes.indexOf(roomType);
+        const sections = inventorySections.filter(function(section) {
+          return section.items.some(function(item) {
+            return Number(item.quantities[roomIndex]) > 0;
+          });
+        });
+
+        replaceOptions(
+          categorySelect,
+          sections.length ? 'Select a category' : 'No checklist items for this room type',
+          sections.map(function(section) {
+            return { value: section.name, label: section.name };
+          })
+        );
+        categorySelect.disabled = sections.length === 0;
+        assetSelect.disabled = true;
+        replaceOptions(assetSelect, 'Choose a category first', []);
+        if (sections.length) {
+          categorySelect.value = sections[0].name;
+          populateAssets();
+        }
+      }
+
+      function updateRoomType() {
+        window.clearTimeout(roomLookupTimer);
+        const roomNumber = roomNumberInput.value.trim();
+        const matchedType = roomTypesByRoomNumber.get(normalizeRoomNumber(roomNumber));
+        const roomType = matchedType
+          ? roomTypes.find(function(type) {
+            return type.toLowerCase() === matchedType.toLowerCase();
+          }) || ''
+          : '';
+        roomTypeOutput.dataset.roomType = roomType;
+        roomTypeOutput.textContent = roomType
+          || (roomNumber ? 'Room number not found' : 'Enter a room number');
+        categorySelect.disabled = true;
+        assetSelect.disabled = true;
+        replaceOptions(categorySelect, 'Enter a valid room number first', []);
+        replaceOptions(assetSelect, 'Choose a category first', []);
+        availableAssets = [];
+        setSelectedPhoto(null);
+        descriptionInput.value = '';
+        clearMessage();
+        if (roomType) {
+          populateCategories();
+        } else if (roomNumber) {
+          showMessage('Room number ' + roomNumber + ' was not found in the Room List sheet.', 'error');
+        }
+        updateSaveButton();
+      }
+
+      function loadInventoryChecklist() {
+        return new Promise(function(resolve, reject) {
+          google.script.run
+            .withSuccessHandler(resolve)
+            .withFailureHandler(function(error) {
+              reject(new Error(error && error.message
+                ? error.message
+                : 'Could not load the inventory checklist.'));
+            })
+            .getInventoryChecklist();
+        });
+      }
+
+      function loadRoomList() {
+        return new Promise(function(resolve, reject) {
+          google.script.run
+            .withSuccessHandler(resolve)
+            .withFailureHandler(function(error) {
+              reject(new Error(error && error.message
+                ? error.message
+                : 'Could not load the room list.'));
+            })
+            .getRoomList();
+        });
+      }
+
+      function readPhotoAsDataUrl(file) {
+        return new Promise(function(resolve, reject) {
+          const reader = new FileReader();
+          reader.onload = function() { resolve(reader.result); };
+          reader.onerror = function() {
+            reject(new Error('Could not read the selected photo.'));
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, function(character) {
+          return {
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+          }[character];
+        });
+      }
+
+      function buildQrPrintPage(roomNumber, items) {
+        const cards = items.map(function(item) {
+          return '<article class="label"><img src="data:image/svg+xml;base64,'
+            + btoa(item.svg) + '" alt="QR code for ' + escapeHtml(item.name)
+            + '"><h2>' + escapeHtml(item.name) + '</h2><p>'
+            + escapeHtml(item.description) + '</p></article>';
+        }).join('');
+        return '<!doctype html><html><head><meta charset="utf-8">'
+          + '<meta name="viewport" content="width=device-width, initial-scale=1">'
+          + '<title>Room ' + escapeHtml(roomNumber) + ' QR codes</title><style>'
+          + '@page{size:A4;margin:5mm}*{box-sizing:border-box}'
+          + 'body{margin:0;color:#17231f;font-family:Arial,sans-serif}'
+          + '.toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}'
+          + '.toolbar button{padding:10px 16px;border:0;border-radius:6px;background:#286440;color:#fff}'
+          + '.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3mm}'
+          + '.label{break-inside:avoid;padding:2mm;border:1px dashed #7b8580;text-align:center}'
+          + '.label img{width:32mm;height:32mm;object-fit:contain}'
+          + '.label h2{margin:2mm 0 1mm;font-size:10pt;overflow-wrap:anywhere}'
+          + '.label p{margin:0;font-size:8pt;overflow-wrap:anywhere}'
+          + '@media print{.toolbar button{display:none}}'
+          + '</style></head><body><header class="toolbar"><h1>Room '
+          + escapeHtml(roomNumber) + ' QR codes (' + items.length + ')</h1>'
+          + '<button onclick="window.print()">Print / Save as PDF</button></header>'
+          + '<main class="grid">' + cards + '</main></body></html>';
+      }
+
+      printQrButton.addEventListener('click', function() {
+        const roomNumber = roomNumberInput.value.trim();
+        if (!roomNumber) {
+          showMessage('Enter a room number to print its saved QR codes.', 'error');
+          return;
+        }
+
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) {
+          showMessage('Allow pop-ups to open the QR code print page.', 'error');
+          return;
+        }
+        printWindow.document.write('<!doctype html><title>Loading QR codes</title><p>Loading QR codes…</p>');
+        printQrButton.disabled = true;
+        google.script.run
+          .withSuccessHandler(function(items) {
+            printQrButton.disabled = false;
+            if (!items.length) {
+              printWindow.close();
+              showMessage('No saved QR codes found for room ' + roomNumber + '.', 'error');
+              return;
+            }
+            printWindow.document.open();
+            printWindow.document.write(buildQrPrintPage(roomNumber, items));
+            printWindow.document.close();
+          })
+          .withFailureHandler(function(error) {
+            printQrButton.disabled = false;
+            printWindow.close();
+            showMessage(error && error.message
+              ? error.message
+              : 'Could not load QR codes for printing.', 'error');
+          })
+          .getRoomQrCodes(roomNumber);
+      });
+
+      roomNumberInput.addEventListener('input', function() {
+        roomTypeOutput.dataset.roomType = '';
+        roomTypeOutput.textContent = roomNumberInput.value.trim()
+          ? 'Checking room number…'
+          : 'Enter a room number';
+        categorySelect.disabled = true;
+        assetSelect.disabled = true;
+        takePhotoButton.disabled = true;
+        saveButton.disabled = true;
+        setSelectedPhoto(null);
+        descriptionInput.value = '';
+        window.clearTimeout(roomLookupTimer);
+        roomLookupTimer = window.setTimeout(function() {
+          if (dataLoaded) updateRoomType();
+        }, 350);
+      });
+      roomNumberInput.addEventListener('change', updateRoomType);
+      categorySelect.addEventListener('change', populateAssets);
+      assetSelect.addEventListener('change', function() {
+        setSelectedPhoto(null);
+        descriptionInput.value = '';
+        clearMessage();
+        updateSaveButton();
+      });
+      photoInput.addEventListener('change', function() {
+        setSelectedPhoto(photoInput.files && photoInput.files[0] || null);
+      });
+      takePhotoButton.addEventListener('click', function() {
+        photoInput.click();
+      });
+
+      document.getElementById('single-form').addEventListener('submit', async function(event) {
+        event.preventDefault();
+        clearMessage();
+
+        const roomNumber = roomNumberInput.value.trim();
+        const roomType = roomTypeOutput.dataset.roomType || '';
+        const item = assetSelect.value === ''
+          ? null
+          : availableAssets[Number(assetSelect.value)];
+        if (!roomNumber || !roomType || !item || !selectedPhoto) {
+          showMessage('Choose a valid room, category, asset, and photo before uploading.', 'error');
+          updateSaveButton();
+          return;
+        }
+
+        isSubmitting = true;
+        roomNumberInput.disabled = true;
+        categorySelect.disabled = true;
+        assetSelect.disabled = true;
+        photoInput.disabled = true;
+        descriptionInput.disabled = true;
+        updateSaveButton();
+        saveButton.textContent = 'Uploading…';
+        showMessage('Uploading one photo and saving its inventory record…', 'info');
+        try {
+          const dataUrl = await readPhotoAsDataUrl(selectedPhoto);
+          google.script.run
+            .withSuccessHandler(function(result) {
+              setSelectedPhoto(null);
+              descriptionInput.value = '';
+              isSubmitting = false;
+              roomNumberInput.disabled = false;
+              categorySelect.disabled = false;
+              assetSelect.disabled = false;
+              photoInput.disabled = false;
+              descriptionInput.disabled = false;
+              saveButton.textContent = 'Upload this photo';
+              updateSaveButton();
+              showMessage(
+                'Saved ' + result.saved + ' asset for room ' + roomNumber
+                  + '. Select another asset or take another photo.',
+                'success'
+              );
+            })
+            .withFailureHandler(function(error) {
+              isSubmitting = false;
+              roomNumberInput.disabled = false;
+              categorySelect.disabled = false;
+              assetSelect.disabled = false;
+              photoInput.disabled = false;
+              descriptionInput.disabled = false;
+              saveButton.textContent = 'Upload this photo';
+              updateSaveButton();
+              showMessage(error && error.message
+                ? error.message
+                : 'Could not save the inventory. Your photo is still selected; please try again.',
+                'error');
+            })
+            .submitSingleInventory({
+              roomNumber: roomNumber,
+              roomType: roomType,
+              assets: [{
+                name: item.name,
+                description: descriptionInput.value.trim(),
+                quantity: 1,
+                dataUrl: dataUrl
+              }]
+            });
+        } catch (error) {
+          isSubmitting = false;
+          roomNumberInput.disabled = false;
+          categorySelect.disabled = false;
+          assetSelect.disabled = false;
+          photoInput.disabled = false;
+          descriptionInput.disabled = false;
+          saveButton.textContent = 'Upload this photo';
+          updateSaveButton();
+          showMessage(error.message || 'Could not read the selected photo.', 'error');
+        }
+      });
+
+      Promise.all([loadInventoryChecklist(), loadRoomList()])
+        .then(function(results) {
+          const catalog = results[0];
+          const rooms = results[1];
+          if (!catalog || !Array.isArray(catalog.roomTypes)
+              || !Array.isArray(catalog.sections) || !Array.isArray(rooms)) {
+            throw new Error('The room list or inventory checklist is not in the expected format.');
+          }
+          roomTypes = catalog.roomTypes;
+          inventorySections = catalog.sections;
+          roomTypesByRoomNumber = new Map(rooms.map(function(room) {
+            return [normalizeRoomNumber(room.roomNumber), room.roomType];
+          }));
+          dataLoaded = true;
+          updateRoomType();
+        })
+        .catch(function(error) {
+          console.error(error);
+          showMessage(error.message || 'Could not load the room list and checklist.', 'error');
+        });
+    </script>
+  </body>
+</html>

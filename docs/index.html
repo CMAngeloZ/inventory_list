@@ -50,19 +50,7 @@
         font-size: 14px;
       }
 
-      .open-link {
-        display: none;
-        flex: 0 0 auto;
-        padding: 11px 16px;
-        border-radius: 9px;
-        background: #287044;
-        color: #fff;
-        font-size: 14px;
-        font-weight: 650;
-        text-decoration: none;
-      }
-
-      .open-link:hover { background: #205a37; }
+      [hidden] { display: none !important; }
 
       .notice {
         padding: 16px;
@@ -75,13 +63,101 @@
 
       .notice[hidden] { display: none; }
 
+      .chooser {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .form-choice {
+        padding: 22px;
+        border: 1px solid #e1e9e3;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 10px 30px #193c2510;
+      }
+
+      .form-choice h2 {
+        margin: 0;
+        font-size: 20px;
+      }
+
+      .form-choice p {
+        min-height: 48px;
+        margin: 8px 0 18px;
+        color: #65736d;
+        line-height: 1.5;
+      }
+
+      .form-choice button, .app-toolbar button, .open-link {
+        min-height: 42px;
+        padding: 10px 14px;
+        border: 0;
+        border-radius: 8px;
+        background: #287044;
+        color: #fff;
+        font: inherit;
+        font-weight: 650;
+        text-decoration: none;
+        cursor: pointer;
+      }
+
+      .form-choice button:hover, .app-toolbar button:hover, .open-link:hover {
+        background: #205a37;
+      }
+
+      .app-view {
+        display: flex;
+        min-height: 0;
+        flex: 1;
+        flex-direction: column;
+      }
+
+      .app-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 12px;
+        border-bottom: 1px solid #dce5de;
+        background: #fff;
+      }
+
+      .toolbar-title {
+        flex: 0 0 auto;
+        color: #315940;
+        font-weight: 750;
+      }
+
+      .mode-switch {
+        display: flex;
+        gap: 8px;
+      }
+
+      .app-toolbar button {
+        background: #eaf3ec;
+        color: #286440;
+      }
+
+      .app-toolbar button:hover, .app-toolbar button.active {
+        background: #286440;
+        color: #fff;
+      }
+
+      .open-link {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+      }
+
       body.app-ready {
         padding: 0;
         overflow: hidden;
       }
 
       body.app-ready main {
-        display: block;
+        display: flex;
         width: 100%;
         height: 100vh;
         height: 100dvh;
@@ -91,38 +167,44 @@
 
       body.app-ready header { display: none; }
 
-      body.app-ready .open-link {
-        position: fixed;
-        right: 12px;
-        bottom: 12px;
-        z-index: 1;
-        width: auto;
-        box-shadow: 0 2px 10px #193c2540;
-      }
+      body.app-ready .app-view { width: 100%; }
 
       iframe {
         display: block;
         width: 100%;
         min-height: 720px;
         flex: 1;
-        border: 1px solid #dce5de;
-        border-radius: 12px;
+        border: 0;
         background: #fff;
       }
 
       body.app-ready iframe {
-        height: 100%;
         min-height: 0;
         border: 0;
-        border-radius: 0;
       }
 
       @media (max-width: 600px) {
         body { padding: 12px; }
         main { min-height: calc(100vh - 24px); gap: 12px; }
         header { align-items: flex-start; flex-direction: column; }
-        .open-link { width: 100%; text-align: center; }
-        iframe { min-height: 75vh; border-radius: 8px; }
+        .chooser { grid-template-columns: 1fr; }
+        .form-choice { padding: 18px; }
+        .form-choice p { min-height: 0; }
+        .app-toolbar { flex-wrap: wrap; }
+        .toolbar-title { flex: 1 0 100%; }
+        .mode-switch { flex: 1; }
+        .mode-switch button { flex: 1; }
+        .open-link { flex: 1; }
+        iframe { min-height: 75vh; }
+      }
+
+      @media (min-width: 601px) {
+        iframe { border-radius: 0 0 12px 12px; }
+      }
+
+      @media (max-width: 600px) {
+        body.app-ready main { gap: 0; }
+        body.app-ready iframe { border-radius: 0; }
       }
     </style>
   </head>
@@ -133,9 +215,6 @@
           <h1>Room Inventory</h1>
           <p class="subtitle">Hotel room asset checklist</p>
         </div>
-        <a class="open-link" id="open-app" target="_blank" rel="noopener noreferrer">
-          Open form in a new tab
-        </a>
       </header>
 
       <div class="notice" id="setup-notice" role="status">
@@ -143,7 +222,32 @@
         (the URL ending in <code>/exec</code> or <code>/dev</code>), then publish the GitHub Pages site.
       </div>
 
-      <iframe id="inventory-app" title="Google Apps Script room inventory form"></iframe>
+      <section class="chooser" id="form-chooser" aria-label="Choose an inventory form" hidden>
+        <article class="form-choice">
+          <h2>Batch upload</h2>
+          <p>Record a room's items by category and upload their photos together.</p>
+          <button type="button" id="open-batch">Open batch upload</button>
+        </article>
+        <article class="form-choice">
+          <h2>Single photo upload</h2>
+          <p>Select one asset, take a photo, and save it before moving to the next item.</p>
+          <button type="button" id="open-single">Open single upload</button>
+        </article>
+      </section>
+
+      <section class="app-view" id="app-view" aria-label="Inventory form" hidden>
+        <nav class="app-toolbar" aria-label="Choose an upload form">
+          <strong class="toolbar-title" id="active-form-title">Room Inventory</strong>
+          <div class="mode-switch">
+            <button type="button" id="switch-batch">Batch upload</button>
+            <button type="button" id="switch-single">Single upload</button>
+          </div>
+          <a class="open-link" id="open-app" target="_blank" rel="noopener noreferrer">
+            Open in a new tab
+          </a>
+        </nav>
+        <iframe id="inventory-app" title="Google Apps Script room inventory form"></iframe>
+      </section>
     </main>
 
     <script>
@@ -151,6 +255,17 @@
       const appFrame = document.getElementById('inventory-app');
       const openAppLink = document.getElementById('open-app');
       const setupNotice = document.getElementById('setup-notice');
+      const chooser = document.getElementById('form-chooser');
+      const appView = document.getElementById('app-view');
+      const activeFormTitle = document.getElementById('active-form-title');
+      const batchButtons = [
+        document.getElementById('open-batch'),
+        document.getElementById('switch-batch')
+      ];
+      const singleButtons = [
+        document.getElementById('open-single'),
+        document.getElementById('switch-single')
+      ];
 
       try {
         const appUrl = new URL(APP_URL);
@@ -159,11 +274,47 @@
           throw new Error('Use the Google Apps Script URL ending in /exec or /dev.');
         }
 
-        appFrame.src = appUrl.toString();
-        openAppLink.href = appUrl.toString();
-        openAppLink.style.display = 'inline-flex';
         setupNotice.hidden = true;
-        document.body.classList.add('app-ready');
+        chooser.hidden = false;
+
+        function openForm(mode) {
+          const formUrl = new URL(appUrl);
+          const single = mode === 'single';
+          if (single) {
+            formUrl.searchParams.set('page', 'single');
+          } else {
+            formUrl.searchParams.delete('page');
+          }
+          appFrame.src = formUrl.toString();
+          appFrame.title = single
+            ? 'Google Apps Script single-photo inventory form'
+            : 'Google Apps Script batch inventory form';
+          openAppLink.href = formUrl.toString();
+          activeFormTitle.textContent = single ? 'Single photo upload' : 'Batch upload';
+          batchButtons.slice(1).forEach(function(button) {
+            button.classList.toggle('active', !single);
+            button.setAttribute('aria-pressed', String(!single));
+          });
+          singleButtons.slice(1).forEach(function(button) {
+            button.classList.toggle('active', single);
+            button.setAttribute('aria-pressed', String(single));
+          });
+          chooser.hidden = true;
+          appView.hidden = false;
+          document.body.classList.add('app-ready');
+        }
+
+        batchButtons.forEach(function(button) {
+          button.addEventListener('click', function() { openForm('batch'); });
+        });
+        singleButtons.forEach(function(button) {
+          button.addEventListener('click', function() { openForm('single'); });
+        });
+
+        const requestedMode = new URL(window.location.href).searchParams.get('mode');
+        if (requestedMode === 'batch' || requestedMode === 'single') {
+          openForm(requestedMode);
+        }
       } catch (error) {
         setupNotice.textContent = error.message || 'Set APP_URL to the Google Apps Script URL ending in /exec or /dev.';
       }
