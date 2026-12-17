@@ -44,13 +44,6 @@
         line-height: 1.6;
       }
 
-      .mode-link {
-        display: inline-block;
-        margin-top: 8px;
-        color: #286440;
-        font-weight: 650;
-      }
-
       .panel {
         padding: clamp(20px, 4vw, 32px);
         border: 1px solid #e1e9e3;
@@ -424,10 +417,7 @@
     <main>
       <p class="eyebrow">Property operations</p>
       <h1>Room asset inventory</h1>
-      <p class="intro">
-        Enter the room number to identify its room type, then record each physical item separately.<br>
-        <a class="mode-link" href="<?= appUrl ?>?page=single">Use single-photo upload</a>
-      </p>
+      <p class="intro">Enter the room number to identify its room type, then record each physical item separately.</p>
 
       <form class="panel" id="inventory-form">
         <section class="room-fields" aria-label="Room details">

@@ -257,7 +257,7 @@
       </form>
 
       <nav class="navigation" aria-label="Inventory forms">
-        <a href="<?= appUrl ?>">Open batch inventory form</a>
+        <a id="open-batch-form" href="<?= appUrl ?>">Open batch inventory form</a>
       </nav>
     </main>
 
@@ -275,6 +275,7 @@
       const photoPreview = document.getElementById('photo-preview');
       const photoSize = document.getElementById('photo-size');
       const formMessage = document.getElementById('form-message');
+      const batchFormLink = document.getElementById('open-batch-form');
       let roomTypes = [];
       let inventorySections = [];
       let roomTypesByRoomNumber = new Map();
@@ -575,6 +576,15 @@
       });
       takePhotoButton.addEventListener('click', function() {
         photoInput.click();
+      });
+      batchFormLink.addEventListener('click', function(event) {
+        if (window.parent !== window) {
+          event.preventDefault();
+          window.parent.postMessage({
+            type: 'inventory-form-switch',
+            mode: 'batch'
+          }, '*');
+        }
       });
 
       document.getElementById('single-form').addEventListener('submit', async function(event) {
