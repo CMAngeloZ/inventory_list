@@ -448,12 +448,41 @@
 
       function readPhotoAsDataUrl(file) {
         return new Promise(function(resolve, reject) {
-          const reader = new FileReader();
-          reader.onload = function() { resolve(reader.result); };
-          reader.onerror = function() {
-            reject(new Error('Could not read the selected photo.'));
+          const dataUrlFromFile = function(sourceFile) {
+            const reader = new FileReader();
+            reader.onload = function() { resolve(reader.result); };
+            reader.onerror = function() {
+              reject(new Error('Could not read the selected photo.'));
+            };
+            reader.readAsDataURL(sourceFile);
           };
-          reader.readAsDataURL(file);
+
+          if (!/^image\/(jpeg|png|gif|webp)$/.test(file.type) || file.type === 'image/gif'
+              || typeof createImageBitmap !== 'function') {
+            dataUrlFromFile(file);
+            return;
+          }
+
+          createImageBitmap(file).then(function(bitmap) {
+            const maxDimension = 2400;
+            const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+            canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+            const context = canvas.getContext('2d');
+            context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+            bitmap.close();
+            const outputType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+            canvas.toBlob(function(blob) {
+              if (!blob) {
+                dataUrlFromFile(file);
+                return;
+              }
+              dataUrlFromFile(blob);
+            }, outputType, outputType === 'image/jpeg' ? 0.82 : undefined);
+          }).catch(function() {
+            dataUrlFromFile(file);
+          });
         });
       }
 

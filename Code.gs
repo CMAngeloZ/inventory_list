@@ -10,6 +10,7 @@ const INVENTORY_HEADERS = [
   'Submitted at', 'Room number', 'Room type', 'Asset name', 'Quantity', 'Description',
   'Picture URL', 'QR Code ID', 'QR Code URL'
 ];
+const CATALOG_CACHE_SECONDS = 300;
 const QR_VERSION = 6;
 const QR_SIZE = QR_VERSION * 4 + 17;
 const QR_DATA_CODEWORDS = 108;
@@ -34,6 +35,10 @@ function setup() {
     throw new Error('Open this script from the Google Sheet using Extensions → Apps Script, then run setup again.');
   }
   PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', spreadsheet.getId());
+  CacheService.getScriptCache().removeAll([
+    'inventoryChecklistV1',
+    'roomListV1'
+  ]);
   const sheet = spreadsheet.getSheetByName(INVENTORY_SHEET_NAME)
     || spreadsheet.insertSheet(INVENTORY_SHEET_NAME);
   ensureInventoryHeaders(sheet);
@@ -137,6 +142,15 @@ function submitInventoryPayload_(payload, maxImageBytes) {
 }
 
 function getInventoryChecklist() {
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get('inventoryChecklistV1');
+  if (cached) {
+    const parsed = JSON.parse(cached);
+    if (parsed && Array.isArray(parsed.roomTypes) && Array.isArray(parsed.sections)) {
+      return parsed;
+    }
+  }
+
   const sheet = getInventorySpreadsheet().getSheetByName(INVENTORY_LIST_SHEET_NAME);
   if (!sheet) {
     throw new Error(
@@ -244,10 +258,19 @@ function getInventoryChecklist() {
     throw new Error('No inventory items were found below the room-type headings.');
   }
 
-  return { roomTypes: roomTypes, sections: sections };
+  const catalog = { roomTypes: roomTypes, sections: sections };
+  cache.put('inventoryChecklistV1', JSON.stringify(catalog), CATALOG_CACHE_SECONDS);
+  return catalog;
 }
 
 function getRoomList() {
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get('roomListV1');
+  if (cached) {
+    const parsed = JSON.parse(cached);
+    if (Array.isArray(parsed)) return parsed;
+  }
+
   const sheet = getInventorySpreadsheet().getSheetByName(ROOM_LIST_SHEET_NAME);
   if (!sheet) {
     throw new Error(
@@ -318,6 +341,7 @@ function getRoomList() {
     throw new Error('No room numbers were found in "' + ROOM_LIST_SHEET_NAME + '".');
   }
 
+  cache.put('roomListV1', JSON.stringify(rooms), CATALOG_CACHE_SECONDS);
   return rooms;
 }
 
@@ -456,11 +480,24 @@ function getPhotoFolder() {
 
 function getRoomPhotoFolder(roomNumber) {
   const parentFolder = getPhotoFolder();
+  const propertyName = 'ROOM_FOLDER_ID:' + roomNumber;
+  const properties = PropertiesService.getScriptProperties();
+  const savedFolderId = properties.getProperty(propertyName);
+  if (savedFolderId) {
+    try {
+      return DriveApp.getFolderById(savedFolderId);
+    } catch (error) {
+      properties.deleteProperty(propertyName);
+    }
+  }
+
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
     const folders = parentFolder.getFoldersByName(roomNumber);
-    return folders.hasNext() ? folders.next() : parentFolder.createFolder(roomNumber);
+    const folder = folders.hasNext() ? folders.next() : parentFolder.createFolder(roomNumber);
+    properties.setProperty(propertyName, folder.getId());
+    return folder;
   } finally {
     lock.releaseLock();
   }

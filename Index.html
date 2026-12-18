@@ -455,7 +455,7 @@
         <p class="draft-status" id="draft-status" role="status" aria-live="polite"></p>
       </form>
 
-      <p class="footer-note">Pictures are uploaded without resizing or recompression. The batch form allows up to 3 MB per picture and 120 MB total for the selected category; use the single-photo form for pictures up to 10 MB. Pictures are saved in Google Drive, with their links recorded in the sheet. Unfinished entries are automatically saved in this browser for recovery on this device.</p>
+      <p class="footer-note">JPEG and WEBP pictures are downscaled and lightly recompressed for faster uploads. The batch form allows up to 3 MB per original picture and 120 MB total for the selected category; use the single-photo form for pictures up to 10 MB. Pictures are saved in Google Drive, with their links recorded in the sheet. Unfinished entries are automatically saved in this browser for recovery on this device.</p>
     </main>
 
     <script>
@@ -481,6 +481,8 @@
       const DRAFT_DB_VERSION = 1;
       let draftDb;
       let draftSaveTimer;
+      let draftPhotoSaveTimer;
+      const pendingDraftPhotoWrites = new Map();
       let draftSaveQueue = Promise.resolve();
       let draftStorageError = false;
       let slotCount = 0;
@@ -1037,26 +1039,43 @@
         const itemId = Number(card.dataset.assetIndex);
         const unitNumber = Number(card.dataset.unitNumber);
         const key = itemId + ':' + unitNumber;
+        pendingDraftPhotoWrites.set(key, {
+          key: key,
+          itemId: itemId,
+          unitNumber: unitNumber,
+          file: file
+        });
+        window.clearTimeout(draftPhotoSaveTimer);
+        draftPhotoSaveTimer = window.setTimeout(flushDraftPhotoWrites, 250);
+      }
+
+      function flushDraftPhotoWrites() {
+        const pending = Array.from(pendingDraftPhotoWrites.values());
+        pendingDraftPhotoWrites.clear();
+        if (pending.length === 0) return;
+
         const draft = getDraftData();
         queueDraftWrite(function() {
           return writeDraft(['draft', 'photos'], function(transaction) {
             const draftStore = transaction.objectStore('draft');
             const photoStore = transaction.objectStore('photos');
-            if (file) {
-              photoStore.put({
-                key: key,
-                itemId: itemId,
-                unitNumber: unitNumber,
-                blob: file,
-                name: file.name,
-                type: file.type,
-                lastModified: file.lastModified
-              }, key);
-              if (unitNumber === 1) photoStore.delete(itemId);
-            } else {
-              photoStore.delete(key);
-              if (unitNumber === 1) photoStore.delete(itemId);
-            }
+            pending.forEach(function(entry) {
+              if (entry.file) {
+                photoStore.put({
+                  key: entry.key,
+                  itemId: entry.itemId,
+                  unitNumber: entry.unitNumber,
+                  blob: entry.file,
+                  name: entry.file.name,
+                  type: entry.file.type,
+                  lastModified: entry.file.lastModified
+                }, entry.key);
+                if (entry.unitNumber === 1) photoStore.delete(entry.itemId);
+              } else {
+                photoStore.delete(entry.key);
+                if (entry.unitNumber === 1) photoStore.delete(entry.itemId);
+              }
+            });
             if (draft.hasContent) {
               draftStore.put(draft.data, 'current');
             } else {
@@ -1240,10 +1259,42 @@
 
       function fileToDataUrl(file) {
         return new Promise(function(resolve, reject) {
-          const reader = new FileReader();
-          reader.onload = function() { resolve(reader.result); };
-          reader.onerror = function() { reject(new Error('Could not read one of the selected pictures.')); };
-          reader.readAsDataURL(file);
+          const dataUrlFromFile = function(sourceFile) {
+            const reader = new FileReader();
+            reader.onload = function() { resolve(reader.result); };
+            reader.onerror = function() { reject(new Error('Could not read one of the selected pictures.')); };
+            reader.readAsDataURL(sourceFile);
+          };
+
+          if (!/^image\/(jpeg|png|gif|webp)$/.test(file.type) || file.type === 'image/gif') {
+            dataUrlFromFile(file);
+            return;
+          }
+          if (typeof createImageBitmap !== 'function') {
+            dataUrlFromFile(file);
+            return;
+          }
+
+          createImageBitmap(file).then(function(bitmap) {
+            const maxDimension = 2400;
+            const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+            canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+            const context = canvas.getContext('2d');
+            context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+            bitmap.close();
+            const outputType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+            canvas.toBlob(function(blob) {
+              if (!blob) {
+                dataUrlFromFile(file);
+                return;
+              }
+              dataUrlFromFile(blob);
+            }, outputType, outputType === 'image/jpeg' ? 0.82 : undefined);
+          }).catch(function() {
+            dataUrlFromFile(file);
+          });
         });
       }
 
