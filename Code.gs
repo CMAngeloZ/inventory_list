@@ -3,9 +3,9 @@ const INVENTORY_LIST_SHEET_NAME = 'Inventory List';
 const ROOM_LIST_SHEET_NAME = 'Room List';
 const PHOTO_FOLDER_NAME = 'Hotel Room Asset Photos';
 const MAX_ASSETS = 1000;
-const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_SINGLE_IMAGE_BYTES = 10 * 1024 * 1024;
-const MAX_TOTAL_IMAGE_BYTES = 120 * 1024 * 1024;
+const MAX_TOTAL_IMAGE_BYTES = 400 * 1024 * 1024;
 const INVENTORY_HEADERS = [
   'Submitted at', 'Room number', 'Room type', 'Asset name', 'Quantity', 'Description',
   'Picture URL', 'QR Code ID', 'QR Code URL'
