@@ -455,11 +455,11 @@
         <p class="draft-status" id="draft-status" role="status" aria-live="polite"></p>
       </form>
 
-      <p class="footer-note">JPEG and WEBP pictures are downscaled and lightly recompressed for faster uploads. The batch form allows up to 3 MB per original picture and 120 MB total for the selected category; use the single-photo form for pictures up to 10 MB. Pictures are saved in Google Drive, with their links recorded in the sheet. Unfinished entries are automatically saved in this browser for recovery on this device.</p>
+      <p class="footer-note">JPEG and WEBP pictures are downscaled and lightly recompressed for faster uploads. The batch form allows up to 10 MB per original picture and 120 MB total for the selected category; use the single-photo form for pictures up to 10 MB. Pictures are saved in Google Drive, with their links recorded in the sheet. Unfinished entries are automatically saved in this browser for recovery on this device.</p>
     </main>
 
     <script>
-      const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+      const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
       const MAX_TOTAL_IMAGE_BYTES = 120 * 1024 * 1024;
       const MAX_SUBMITTED_ASSETS = 1000;
       let roomTypes = [];
@@ -1350,7 +1350,7 @@
                 return;
               }
               if (file.size > MAX_IMAGE_BYTES) {
-                showMessage('Each picture must be 3 MB or smaller.', 'error');
+                showMessage('Each picture must be 10 MB or smaller.', 'error');
                 return;
               }
               totalBytes += file.size;
