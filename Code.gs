@@ -109,6 +109,7 @@ function submitInventoryPayload_(payload, maxImageBytes) {
 
   const spreadsheet = getInventorySpreadsheet();
   const folder = getRoomPhotoFolder(roomNumber);
+  const qrFolder = getRoomQrFolder(roomNumber);
   const barcodeSequences = reserveBarcodeSequences(decodedAssets.length);
   const rows = decodedAssets.map(function(asset, index) {
     const safeRoom = roomNumber.replace(/[^\w-]/g, '_');
@@ -120,7 +121,7 @@ function submitInventoryPayload_(payload, maxImageBytes) {
       safeRoom + '-' + safeName + '-' + new Date().getTime() + '.' + asset.image.extension
     );
     const photoFile = folder.createFile(blob);
-    const qrCodeFile = folder.createFile(Utilities.newBlob(
+    const qrCodeFile = qrFolder.createFile(Utilities.newBlob(
       createQrCodeSvg(barcodeId),
       'image/svg+xml',
       barcodeId + '-qr.svg'
@@ -498,6 +499,38 @@ function getRoomPhotoFolder(roomNumber) {
     const folder = folders.hasNext() ? folders.next() : parentFolder.createFolder(roomNumber);
     properties.setProperty(propertyName, folder.getId());
     return folder;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function getRoomQrFolder(roomNumber) {
+  const roomFolder = getRoomPhotoFolder(roomNumber);
+  const propertyName = 'ROOM_QR_FOLDER_ID:' + roomNumber;
+  const properties = PropertiesService.getScriptProperties();
+  const savedFolderId = properties.getProperty(propertyName);
+  if (savedFolderId) {
+    try {
+      return DriveApp.getFolderById(savedFolderId);
+    } catch (error) {
+      properties.deleteProperty(propertyName);
+    }
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const folders = roomFolder.getFoldersByName('qr');
+    const qrFolder = folders.hasNext() ? folders.next() : roomFolder.createFolder('qr');
+    const existingQrFiles = roomFolder.getFiles();
+    while (existingQrFiles.hasNext()) {
+      const file = existingQrFiles.next();
+      if (/-qr\.svg$/i.test(file.getName())) {
+        file.moveTo(qrFolder);
+      }
+    }
+    properties.setProperty(propertyName, qrFolder.getId());
+    return qrFolder;
   } finally {
     lock.releaseLock();
   }
